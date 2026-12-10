@@ -5,16 +5,19 @@
 //! | Action / Menu   | Default  | What it does                                                     |
 //! |-----------------|----------|------------------------------------------------------------------|
 //! | `menu`          | F12      | Opens the Leonida Atlas menu (Map & Landmarks, Saved Spot).      |
-//! | `toggle_reveal` | Shift+M  | Reveals or hides all enabled Leonida landmark & region blips.    |
-//! | `save_waypoint` | F10      | Saves where you stand and which way you face (the Saved Spot).   |
-//! | `go_waypoint`   | F11      | Takes you back to the Saved Spot.                                |
+//! | `toggle_reveal` | Alt+M    | Reveals or hides all enabled Leonida landmark & region blips.    |
+//! | `save_waypoint` | Ctrl+F10 | Saves where you stand and which way you face (the Saved Spot).   |
+//! | `go_waypoint`   | Ctrl+F11 | Takes you back to the Saved Spot.                                |
 //!
 //! Each part can be turned off on its own (`[mod] map_enabled`, `[mod] spot_enabled`, or in the
 //! menu). The Saved Spot is kept in the mod's store, so it survives a restart; it shows on the map
 //! with the other blips, can be found in "Browse All Places", and can be turned into a named pin.
 //!
 //! The Saved Spot keys keep the action names of the Waypoint mod it replaces, so `[keys]
-//! save_waypoint = ...` / `go_waypoint = ...` lines written for Waypoint still apply.
+//! save_waypoint = ...` / `go_waypoint = ...` lines written for Waypoint still apply. The
+//! defaults use modifiers because the launcher hands out bare F5-F12 as other mods' menu keys, and
+//! VIper itself uses Shift+M. In-game text names the keys from the config, so it follows
+//! a player's own bindings.
 //!
 //! Note on native pause-map fog-of-war: `crates/viper` does not yet expose a typed fog-of-war
 //! reveal API. Until it does, the Atlas reveals all Leonida regions and landmarks via named map
@@ -94,8 +97,47 @@ fn return_to_spot(g: &Game<'_>, spot: Spot) -> Result<()> {
     Ok(())
 }
 
-fn no_spot_hint(g: &Game<'_>) {
-    let _ = g.help_text("No spot saved yet. Use Save Spot (F10 by default) where you want to come back to.", 4500);
+fn no_spot_hint(g: &Game<'_>, save_key: &str) {
+    let _ = g.help_text(&format!("No spot saved yet. Use Save Spot ({save_key}) where you want to come back to."), 4500);
+}
+
+/// Default hotkeys (rebindable under `[keys]`).
+const KEY_MENU: &str = "F12";
+const KEY_REVEAL: &str = "Alt+M";
+const KEY_SAVE: &str = "Ctrl+F10";
+const KEY_GO: &str = "Ctrl+F11";
+
+/// The keys as the player has them bound, for in-game text.
+#[derive(Clone, Debug, PartialEq)]
+struct KeyLabels {
+    menu: String,
+    reveal: String,
+    save: String,
+    go: String,
+}
+
+impl KeyLabels {
+    fn from_config(m: &Mod) -> Self {
+        let get = |action: &str, default: &str| key_label(m.key_setting(action), default);
+        KeyLabels {
+            menu: get("menu", KEY_MENU),
+            reveal: get("toggle_reveal", KEY_REVEAL),
+            save: get("save_waypoint", KEY_SAVE),
+            go: get("go_waypoint", KEY_GO),
+        }
+    }
+}
+
+/// A `[keys]` entry as text for the player: the default when unset, "no key" when unbound, else
+/// the first of its keys.
+fn key_label(raw: Option<&str>, default: &str) -> String {
+    let v = raw.map(str::trim).unwrap_or(default);
+    let first = v.split(',').next().unwrap_or("").trim();
+    if first.is_empty() || first.eq_ignore_ascii_case("none") {
+        "no key".to_string()
+    } else {
+        first.to_string()
+    }
 }
 
 /// A unified entry in the Atlas: a built-in landmark, a user-saved custom pin, or the Saved Spot.
@@ -156,6 +198,8 @@ struct AtlasState {
     region_blips: Vec<Blip>,
     /// Currently flashing landmark name, if any.
     focused_name: Option<String>,
+    /// The hotkeys as bound, for in-game text.
+    keys: KeyLabels,
 }
 
 impl AtlasState {
@@ -387,6 +431,7 @@ fn register(m: &mut Mod) {
         landmark_blips: Vec::new(),
         region_blips: Vec::new(),
         focused_name: None,
+        keys: KeyLabels::from_config(m),
     }));
 
     // Region zones, so entering a major Leonida region can display a discovery banner.
@@ -395,13 +440,13 @@ fn register(m: &mut Mod) {
         m.zone(r.slug(), Zone::circle(center.x, center.y, radius));
     }
 
-    // The Leonida Atlas menu on F12 (rebindable via [keys] menu = "...").
+    // The Leonida Atlas menu on F12 (rebindable via [keys] menu = "..."; the launcher assigns one).
     m.menu(Key::F12, AtlasMenu::new(state.clone()));
 
-    // Quick-toggle reveal on Shift+M (rebindable via [keys] toggle_reveal = "...").
+    // Quick-toggle reveal on Alt+M (rebindable via [keys] toggle_reveal = "...").
     {
         let st = state.clone();
-        m.action("toggle_reveal", Chord::new(Key::M).shift(), move |g| {
+        m.action("toggle_reveal", Chord::new(Key::M).alt(), move |g| {
             let mut s = st.borrow_mut();
             if !s.map_enabled {
                 viper::log!("unlock-map: map features are off; toggle_reveal ignored");
@@ -424,11 +469,11 @@ fn register(m: &mut Mod) {
         });
     }
 
-    // Saved Spot: F10 saves where you stand, F11 takes you back. The action names are those of
+    // Saved Spot: Ctrl+F10 saves where you stand, Ctrl+F11 takes you back. The action names are those of
     // the Waypoint mod this part replaces, so its key bindings carry over.
     {
         let st = state.clone();
-        m.action("save_waypoint", Key::F10, move |g| {
+        m.action("save_waypoint", Chord::new(Key::F10).ctrl(), move |g| {
             if !st.borrow().spot_enabled {
                 return Ok(());
             }
@@ -442,14 +487,14 @@ fn register(m: &mut Mod) {
     }
     {
         let st = state.clone();
-        m.action("go_waypoint", Key::F11, move |g| {
+        m.action("go_waypoint", Chord::new(Key::F11).ctrl(), move |g| {
             if !st.borrow().spot_enabled {
                 return Ok(());
             }
             match saved_spot(g) {
                 Some(spot) => return_to_spot(g, spot),
                 None => {
-                    no_spot_hint(g);
+                    no_spot_hint(g, &st.borrow().keys.save);
                     Ok(())
                 }
             }
@@ -464,9 +509,16 @@ fn register(m: &mut Mod) {
             if s.map_enabled && s.auto_reveal {
                 let (lm, rings) = s.apply_blips(g)?;
                 viper::log!("unlock-map: auto-revealed {lm} landmarks and {rings} region outlines");
-                let _ = g.notify(&format!("Leonida Atlas: {lm} landmarks revealed (F12 menu)"));
+                let _ = g.notify(&format!("Leonida Atlas: {lm} landmarks revealed ({} menu)", s.keys.menu));
             } else {
-                viper::log!("unlock-map: ready (F12 Leonida Atlas, Shift+M reveal, F10/F11 Saved Spot)");
+                let k = &s.keys;
+                viper::log!(
+                    "unlock-map: ready ({} Leonida Atlas, {} reveal, {}/{} Saved Spot)",
+                    k.menu,
+                    k.reveal,
+                    k.save,
+                    k.go
+                );
             }
             Ok(())
         });
@@ -503,7 +555,7 @@ fn register(m: &mut Mod) {
         m.command("map_reveal", "reveal all enabled Leonida landmark & region blips", move |g, _| {
             let mut s = st.borrow_mut();
             if !s.map_enabled {
-                return Err(Error::Refused("map features are turned off (F12 menu)"));
+                return Err(Error::Refused("map features are turned off (Leonida Atlas menu)"));
             }
             let (lm, rings) = s.apply_blips(g)?;
             Ok(Args::new().with(format!("revealed {lm} landmarks, {rings} region outlines")))
@@ -650,9 +702,9 @@ impl AtlasMenu {
     }
 
     fn main_page(&mut self, g: &Game<'_>) -> Page {
-        let (map_on, spot_on, revealed, active) = {
+        let (map_on, spot_on, revealed, active, keys) = {
             let s = self.state.borrow();
-            (s.map_enabled, s.spot_enabled, s.revealed, s.landmark_blips.len())
+            (s.map_enabled, s.spot_enabled, s.revealed, s.landmark_blips.len(), s.keys.clone())
         };
         let here = g.player().and_then(|p| p.position()).ok();
         let spot_detail = match (spot_on, saved_spot(g)) {
@@ -670,13 +722,13 @@ impl AtlasMenu {
                 RowId::OpenMap,
                 Row::submenu("Map & Landmarks")
                     .detail(map_detail)
-                    .description("Landmark blips, region outlines, region banners, custom pins and GPS (Shift+M reveals)."),
+                    .description(format!("Landmark blips, region outlines, region banners, custom pins and GPS ({} reveals).", keys.reveal)),
             ),
             (
                 RowId::OpenSpot,
                 Row::submenu(SPOT_NAME)
                     .detail(spot_detail)
-                    .description("Save where you stand and come back to it (F10 saves, F11 returns)."),
+                    .description(format!("Save where you stand and come back to it ({} saves, {} returns).", keys.save, keys.go)),
             ),
         ];
         if map_on {
@@ -707,7 +759,7 @@ impl AtlasMenu {
                 RowId::Reveal,
                 Row::toggle("Reveal All Landmarks", s.revealed)
                     .detail(if s.revealed { format!("{active_count} active") } else { "OFF".to_string() })
-                    .description("Place color-coded blips for all enabled Leonida regions & custom pins (Shift+M)."),
+                    .description(format!("Place color-coded blips for all enabled Leonida regions & custom pins ({}).", s.keys.reveal)),
             ),
             (
                 RowId::Rings,
@@ -746,11 +798,16 @@ impl AtlasMenu {
     }
 
     fn spot_rows(&self, g: &Game<'_>) -> Rows {
-        let on = self.state.borrow().spot_enabled;
+        let (on, keys) = {
+            let s = self.state.borrow();
+            (s.spot_enabled, s.keys.clone())
+        };
         let mut rows: Rows = vec![(
             RowId::SpotEnabled,
-            Row::toggle("Saved Spot Keys", on)
-                .description("F10 saves where you stand, F11 takes you back. Turn off to make both keys do nothing."),
+            Row::toggle("Saved Spot Keys", on).description(format!(
+                "{} saves where you stand, {} takes you back. Turn off to make both keys do nothing.",
+                keys.save, keys.go
+            )),
         )];
         if !on {
             return rows;
@@ -765,11 +822,13 @@ impl AtlasMenu {
         rows.extend([
             (
                 RowId::SpotSave,
-                Row::action("Save Spot Here").description("Remember where you stand and which way you face (same as F10)."),
+                Row::action("Save Spot Here").description(format!("Remember where you stand and which way you face (same as {}).", keys.save)),
             ),
             (
                 RowId::SpotReturn,
-                Row::action("Return to Saved Spot").detail(dist).description("Go straight back there, facing the same way (same as F11)."),
+                Row::action("Return to Saved Spot")
+                    .detail(dist)
+                    .description(format!("Go straight back there, facing the same way (same as {}).", keys.go)),
             ),
             (RowId::SpotGps, Row::action("Set GPS to Saved Spot").description("Draw a GPS route to your Saved Spot instead.")),
             (
@@ -967,21 +1026,21 @@ impl AtlasMenu {
                     menu.close();
                     return return_to_spot(g, spot);
                 }
-                None => no_spot_hint(g),
+                None => no_spot_hint(g, &self.state.borrow().keys.save),
             },
             RowId::SpotGps => match saved_spot(g) {
                 Some(spot) => {
                     set_gps_to(g, SPOT_NAME, spot.pos)?;
                     menu.close();
                 }
-                None => no_spot_hint(g),
+                None => no_spot_hint(g, &self.state.borrow().keys.save),
             },
             RowId::SpotToPin => match saved_spot(g) {
                 Some(spot) => {
                     menu.close();
                     return ask_pin(g, &self.state, "Name this pin", Some(spot.pos));
                 }
-                None => no_spot_hint(g),
+                None => no_spot_hint(g, &self.state.borrow().keys.save),
             },
             RowId::SpotForget => {
                 if forget_spot(g) {
@@ -1098,6 +1157,7 @@ mod tests {
             landmark_blips: Vec::new(),
             region_blips: Vec::new(),
             focused_name: None,
+            keys: KeyLabels { menu: "F12".into(), reveal: KEY_REVEAL.into(), save: KEY_SAVE.into(), go: KEY_GO.into() },
         }))
     }
 
@@ -1112,6 +1172,15 @@ mod tests {
         assert_eq!(ids.len(), 9);
         assert_eq!(ids[0], RowId::MapEnabled);
         assert!(ids.contains(&RowId::Browse) && ids.contains(&RowId::PinHere));
+    }
+
+    #[test]
+    fn key_labels_follow_the_config() {
+        assert_eq!(key_label(None, KEY_SAVE), "Ctrl+F10");
+        assert_eq!(key_label(Some("F10"), KEY_SAVE), "F10", "a custom binding is shown");
+        assert_eq!(key_label(Some("none"), KEY_SAVE), "no key");
+        assert_eq!(key_label(Some("F4, M"), KEY_MENU), "F4");
+        assert_eq!(key_label(Some(" "), KEY_MENU), "no key");
     }
 
     #[test]

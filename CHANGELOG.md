@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.1
+
+- New default keys, so no other store mod or VIper itself shares them: Save Spot is
+  now Ctrl+F10 (was F10), Return to Saved Spot Ctrl+F11 (was F11) and the quick blip toggle Alt+M
+  (was Shift+M). Bare F5-F12 are the keys the launcher gives other mods' menus, and VIper itself
+  uses Shift+M. Keys you bound yourself (in the launcher or `[keys]`) are
+  kept: the action names are unchanged.
+- In-game hints and menu text name the keys you actually have bound instead of fixed ones.
+
 ## v0.2.0
 
 - Merged in the Waypoint mod as **Saved Spot**: F10 saves where you stand and which way you
