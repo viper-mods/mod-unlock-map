@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.2.3
+
+- Return to Saved Spot faces the saved way for good. 0.2.2 turned the body and held it for 0.75 s,
+  but the ped's movement still steered back to the way it faced before the jump. On foot the
+  jump now drops the old movement and has the game's own turn task face the saved way, then
+  holds it for 1 s. The log shows the facing after the hold and 1.5 s later.
+- Long place names in page titles end in "..." instead of being cut off.
+
 ## v0.2.2
 
 - The quick blip toggle is now the digit-row **0** (was Alt+M). With Keyboard and Mouse Settings, M

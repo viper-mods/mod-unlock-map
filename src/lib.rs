@@ -96,27 +96,101 @@ fn forget_spot(g: &Game<'_>) -> bool {
 
 /// How long the saved heading is held after the jump back (ms), and how far the player may turn
 /// away from it before it is set again (radians, about 1 degree).
-const HOLD_HEADING_MS: u64 = 750;
+const HOLD_HEADING_MS: u64 = 1000;
 const HEADING_SLACK: f32 = 0.02;
+/// How long after the hold the facing is logged once more, to show whether it stayed (ms).
+const CHECK_AFTER_MS: u64 = 1500;
+
+/// The menu draws a title in a 450 px box (40 px DejaVu Sans Bold) and clips what doesn't fit;
+/// 440 px leaves the text field's own margins.
+const TITLE_PX: u32 = 440;
+
+/// DejaVu Sans Bold advances for ' '..='~', in font units (2048 per em).
+const BOLD_ADVANCE: [u16; 95] = [
+    713, 934, 1067, 1716, 1425, 2052, 1786, 627, 936, 936, 1071, 1716, 778, 850, 778, 748,
+    1425, 1425, 1425, 1425, 1425, 1425, 1425, 1425, 1425, 1425, 819, 819, 1716, 1716, 1716, 1188,
+    2048, 1585, 1561, 1503, 1700, 1399, 1399, 1681, 1714, 762, 762, 1587, 1305, 2038, 1714, 1741,
+    1501, 1741, 1577, 1475, 1397, 1663, 1585, 2259, 1579, 1483, 1485, 936, 748, 936, 1716, 1024,
+    1024, 1382, 1466, 1214, 1466, 1389, 891, 1466, 1458, 702, 702, 1362, 702, 2134, 1458, 1407,
+    1466, 1466, 1010, 1219, 979, 1458, 1335, 1892, 1321, 1335, 1192, 1458, 748, 1458, 1716,
+];
+/// The width of `…` (and of anything outside ASCII, a safe guess), in font units.
+const BOLD_WIDE: u16 = 2048;
+
+/// The width of `s` as a 40 px bold title, in pixels.
+fn title_px(s: &str) -> u32 {
+    let units: u32 = s
+        .chars()
+        .map(|c| match c {
+            ' '..='~' => BOLD_ADVANCE[c as usize - 0x20] as u32,
+            _ => BOLD_WIDE as u32,
+        })
+        .sum();
+    units * 40 / 2048
+}
+
+/// `name` as a page title: shortened with an ellipsis when it would not fit the title box.
+fn fit_title(name: &str) -> String {
+    if title_px(name) <= TITLE_PX {
+        return name.into();
+    }
+    let mut cut: String = name.into();
+    while !cut.is_empty() && title_px(&format!("{}\u{2026}", cut.trim_end())) > TITLE_PX {
+        cut.pop();
+    }
+    format!("{}\u{2026}", cut.trim_end())
+}
 
 fn return_to_spot(g: &Game<'_>, spot: Spot) -> Result<()> {
     let me = g.player()?;
     me.teleport(spot.pos)?;
-    me.set_heading(spot.heading)?;
-    // Turning the ped once does not stick: its movement keeps steering it to the way it faced
-    // before the jump (the heading came back about 180 degrees off when the player had turned
-    // around to walk away). Set it again every frame for a moment, until the ped stays put.
-    let (want, until) = (spot.heading, g.now_ms() + HOLD_HEADING_MS);
+    // Turning the ped's body alone does not stick: its movement task still has the pre-jump way as
+    // its desired heading and turns the ped back to it (0.2.2 held the body for 750 ms; it turned
+    // back during and after the hold). Drop the old movement task, turn the body, and give the
+    // game's own turn task the saved heading, which also sets the desired heading.
+    // In a vehicle, clearing tasks would throw the player out, so there only the body is turned.
+    let want = spot.heading;
+    let on_foot = matches!(me.vehicle(), Ok(None));
+    if on_foot {
+        let _ = me.clear_tasks();
+    }
+    me.set_heading(want)?;
+    if on_foot {
+        if let Err(e) = me.turn_to(want, Some(HOLD_HEADING_MS as u32)) {
+            viper::log!("unlock-map: turn task not given ({e:?}); holding the heading only");
+        }
+    }
+    let start = g.now_ms();
+    let (until, check_at) = (start + HOLD_HEADING_MS, start + HOLD_HEADING_MS + CHECK_AFTER_MS);
+    let mut fixes = 0u32;
     g.every(1, move |g| {
         let Ok(me) = g.player() else { return Ok(Flow::Stop) };
         let h = me.heading()?;
-        if viper_rt::math::wrap_angle(h - want).abs() > HEADING_SLACK {
-            me.set_heading(want)?;
-        }
-        if g.now_ms() < until {
+        let now = g.now_ms();
+        if now < until {
+            if viper_rt::math::wrap_angle(h - want).abs() > HEADING_SLACK {
+                fixes += 1;
+                me.set_heading(want)?;
+            }
             return Ok(Flow::Continue);
         }
-        viper::log!("unlock-map: facing {:.1} deg at the saved spot (saved {:.1})", h.to_degrees(), want.to_degrees());
+        if fixes != u32::MAX {
+            viper::log!(
+                "unlock-map: facing {:.1} deg at the saved spot after the hold (saved {:.1}, re-set {fixes} times)",
+                h.to_degrees(),
+                want.to_degrees()
+            );
+            fixes = u32::MAX;
+        }
+        if now < check_at {
+            return Ok(Flow::Continue);
+        }
+        viper::log!(
+            "unlock-map: facing {:.1} deg {:.1} s after the hold (saved {:.1})",
+            h.to_degrees(),
+            CHECK_AFTER_MS as f32 / 1000.0,
+            want.to_degrees()
+        );
         Ok(Flow::Stop)
     });
     viper::log!("unlock-map: back at the saved spot ({:.1}, {:.1}, {:.1})", spot.pos.x, spot.pos.y, spot.pos.z);
@@ -981,7 +1055,7 @@ impl AtlasMenu {
             }
             AtlasEntry::Builtin(_) => {}
         }
-        let title = entry.name().to_string();
+        let title = fit_title(entry.name());
         self.active_entry = Some(entry);
         let rows = self.take_rows(PAGE_LANDMARK_DETAIL, rows);
         menu.push(Page::new(PAGE_LANDMARK_DETAIL, title, rows));
@@ -1267,5 +1341,14 @@ mod tests {
         assert_eq!(e.name(), SPOT_NAME);
         assert_eq!(e.pos(), spot.pos);
         assert!(matches_query(e.region_label(), "saved"));
+    }
+
+    #[test]
+    fn place_titles_fit_the_title_box() {
+        assert_eq!(fit_title("Leonida Atlas"), "Leonida Atlas");
+        for name in ["Allied Crystal Sugar Refinery", "Vice City Intl Airport (VCIA)", "WWWWWWWWWWWWWWWWWWWWWWWWW"] {
+            let t = fit_title(name);
+            assert!(t.ends_with('\u{2026}') && title_px(&t) <= TITLE_PX, "{t}");
+        }
     }
 }
