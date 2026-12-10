@@ -1,7 +1,7 @@
 [package]
 name = "viper-unlock-map"
 description = "Reveal and explore the State of Leonida with toggleable region/landmark blips, GPS waypoints, fast travel and custom pins, plus a Saved Spot you can return to with one key."
-version = "0.2.5"
+version = "0.2.6"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false
@@ -14,8 +14,8 @@ name = "viper_unlock_map"
 crate-type = ["cdylib"]
 
 [dependencies]
-viper = { git = "https://github.com/viper-community/viper", rev = "8711262fd0f5dbda36cbc002e8b427cdc264e93d" }
-viper-rt = { git = "https://github.com/viper-community/viper", rev = "8711262fd0f5dbda36cbc002e8b427cdc264e93d" }
+viper = { git = "https://github.com/viper-community/viper", rev = "aa18256e3c71914611f2b8a10b905bcfebcb8126" }
+viper-rt = { git = "https://github.com/viper-community/viper", rev = "aa18256e3c71914611f2b8a10b905bcfebcb8126" }
 
 [profile.dev]
 panic = "abort"
