@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Unlock Map (Leonida Atlas) Settings</title>
+<title>Leonida Atlas Settings</title>
 <style>
   :root {
     --surface: rgba(255, 255, 255, 0.04);
@@ -166,13 +166,73 @@
     color: var(--text-dim);
   }
   .btn-ghost:hover { color: var(--text); background: rgba(255, 255, 255, 0.1); }
+  .card.off .dependent { opacity: 0.4; pointer-events: none; }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .card-head .section-title { margin-bottom: 2px; }
+  .card-head .sub { font-size: 11.5px; color: var(--text-dim); }
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  .presets-label { font-size: 11.5px; color: var(--text-dim); }
+  button.chip {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border-hi);
+    color: var(--text-dim);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 500;
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  button.chip:hover { color: var(--text); border-color: var(--cyan); }
+  .field small { font-size: 11px; color: var(--text-muted); }
+  .tip {
+    font-size: 12px;
+    color: var(--text-dim);
+    background: rgba(34, 211, 238, 0.07);
+    border: 1px solid rgba(34, 211, 238, 0.2);
+    border-radius: 9px;
+    padding: 9px 12px;
+  }
+  .tip code { color: var(--cyan); }
 </style>
 </head>
 <body>
   <div class="stack">
     <div class="card">
-      <div class="section-title">Leonida Atlas Behavior</div>
-      <div class="toggle-list">
+      <div class="grid">
+        <div class="field">
+          <label for="key_menu">Leonida Atlas Menu</label>
+          <input id="key_menu" type="text" value="F12" placeholder="F12" />
+          <small>Opens the in-game menu: Map &amp; Landmarks and Saved Spot</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="mapCard">
+      <div class="card-head">
+        <div>
+          <div class="section-title">Map &amp; Landmarks</div>
+          <div class="sub">Landmark blips, region outlines and banners, custom pins, GPS and fast travel</div>
+        </div>
+        <label class="switch" title="Turn the map part on or off">
+          <input id="map_enabled" type="checkbox" checked />
+          <span class="track"><span class="thumb"></span></span>
+        </label>
+      </div>
+      <div class="toggle-list dependent">
         <div class="toggle-row">
           <div class="toggle-copy">
             <strong>Auto-Reveal on Game Start</strong>
@@ -205,30 +265,62 @@
             <span class="track"><span class="thumb"></span></span>
           </label>
         </div>
+
+        <div>
+          <div class="section-title" style="margin-top: 4px">Visible Regions</div>
+          <div class="region-grid" id="regionGrid"></div>
+        </div>
+
+        <div class="grid">
+          <div class="field">
+            <label for="key_toggle">Quick Toggle Reveal</label>
+            <input id="key_toggle" type="text" value="Shift+M" placeholder="Shift+M" />
+            <small>Shows or hides all Atlas blips</small>
+          </div>
+        </div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="section-title">Visible Leonida Regions</div>
-      <div class="region-grid" id="regionGrid"></div>
-    </div>
-
-    <div class="card">
-      <div class="section-title">Hotkeys</div>
-      <div class="grid">
-        <div class="field">
-          <label for="key_menu">Leonida Atlas Menu</label>
-          <input id="key_menu" type="text" value="F12" placeholder="F12" />
+    <div class="card" id="spotCard">
+      <div class="card-head">
+        <div>
+          <div class="section-title">Saved Spot</div>
+          <div class="sub">Save where you stand and come back to it. Kept between sessions, shown on the map with the Atlas blips.</div>
         </div>
-        <div class="field">
-          <label for="key_toggle">Quick Toggle Reveal</label>
-          <input id="key_toggle" type="text" value="Shift+M" placeholder="Shift+M" />
+        <label class="switch" title="Turn the Saved Spot keys on or off">
+          <input id="spot_enabled" type="checkbox" checked />
+          <span class="track"><span class="thumb"></span></span>
+        </label>
+      </div>
+      <div class="dependent">
+        <div class="grid">
+          <div class="field">
+            <label for="save_waypoint">Save Spot</label>
+            <input id="save_waypoint" type="text" value="F10" placeholder="F10" />
+            <small>Remembers your position and heading</small>
+          </div>
+          <div class="field">
+            <label for="go_waypoint">Return to Spot</label>
+            <input id="go_waypoint" type="text" value="F11" placeholder="F11" />
+            <small>Takes you straight back there</small>
+          </div>
+        </div>
+        <div class="presets">
+          <span class="presets-label">Quick presets:</span>
+          <button type="button" class="chip" data-save="F10" data-go="F11">F10 / F11</button>
+          <button type="button" class="chip" data-save="Ctrl+F10" data-go="Ctrl+F11">Ctrl+F10 / Ctrl+F11</button>
+          <button type="button" class="chip" data-save="Alt+F10" data-go="Alt+F11">Alt+F10 / Alt+F11</button>
+          <button type="button" class="chip" data-save="Numpad1" data-go="Numpad2">Numpad1 / Numpad2</button>
         </div>
       </div>
+    </div>
+
+    <div class="tip">
+      Keys take single keys or combos like <code>Ctrl+F10</code>, <code>Shift+K</code>, <code>Numpad1</code>, or <code>none</code> to disable a binding.
     </div>
 
     <div class="preview">
-      <span>Atlas: <code id="previewText">6/6 regions · F12 menu · Shift+M toggle</code></span>
+      <span>Atlas: <code id="previewText">6/6 regions · F12 menu · Shift+M toggle · F10/F11 spot</code></span>
       <span id="previewBadge" class="pill">Manual</span>
     </div>
 
@@ -250,10 +342,15 @@
     { slug: "ambrosia",      name: "Ambrosia",      color: "#f87171" },
     { slug: "mount_kalaga",  name: "Mount Kalaga",  color: "#a78bfa" },
   ];
+  const DEFAULT_KEYS = { menu: "F12", toggle_reveal: "Shift+M", save_waypoint: "F10", go_waypoint: "F11" };
+  // The Waypoint mod this page's Saved Spot part replaces kept its keys here.
+  const OLD_WAYPOINT_CONFIG = "viper_waypoint.toml";
 
   const $ = (id) => document.getElementById(id);
+  // The whole config as last loaded, so saving keeps sections and keys this page doesn't show.
+  let loaded = {};
+  let migrationChecked = false;
 
-  // Build region checkboxes
   const grid = $("regionGrid");
   REGIONS.forEach((r) => {
     const label = document.createElement("label");
@@ -288,25 +385,48 @@
     });
   }
 
+  function keyValue(id, fallback) {
+    return ($(id).value || fallback).trim();
+  }
+
   function updatePreview() {
-    const n = selectedRegions().length;
-    const menu = $("key_menu").value.trim() || "F12";
-    const toggle = $("key_toggle").value.trim() || "Shift+M";
-    const auto = $("auto_reveal").checked;
-    const rings = $("show_region_rings").checked ? " · outlines on" : "";
-    $("previewText").textContent = `${n}/6 regions${rings} · ${menu} menu · ${toggle} toggle`;
-    $("previewBadge").textContent = auto ? "Auto-Reveal" : `Manual (${toggle})`;
+    const mapOn = $("map_enabled").checked;
+    const spotOn = $("spot_enabled").checked;
+    $("mapCard").classList.toggle("off", !mapOn);
+    $("spotCard").classList.toggle("off", !spotOn);
+    const parts = [];
+    if (mapOn) {
+      const rings = $("show_region_rings").checked ? " · outlines on" : "";
+      parts.push(`${selectedRegions().length}/6 regions${rings}`);
+    } else {
+      parts.push("map off");
+    }
+    parts.push(`${keyValue("key_menu", "F12")} menu`);
+    if (mapOn) parts.push(`${keyValue("key_toggle", "Shift+M")} toggle`);
+    parts.push(spotOn ? `${keyValue("save_waypoint", "F10")}/${keyValue("go_waypoint", "F11")} spot` : "spot off");
+    $("previewText").textContent = parts.join(" · ");
+    const auto = mapOn && $("auto_reveal").checked;
+    $("previewBadge").textContent = !mapOn ? "Saved Spot only" : auto ? "Auto-Reveal" : `Manual (${keyValue("key_toggle", "Shift+M")})`;
     $("previewBadge").className = auto ? "pill on" : "pill";
   }
 
+  function bool(v, fallback) {
+    return v === undefined ? fallback : Boolean(v);
+  }
+
   function applyState(parsed) {
-    const keys = parsed.keys || {};
-    const mod = parsed.mod || {};
-    $("key_menu").value = keys.menu || "F12";
-    $("key_toggle").value = keys.toggle_reveal || "Shift+M";
-    $("auto_reveal").checked = Boolean(mod.auto_reveal);
-    $("show_region_rings").checked = Boolean(mod.show_region_rings);
-    $("region_banners").checked = mod.region_banners !== undefined ? Boolean(mod.region_banners) : true;
+    loaded = parsed || {};
+    const keys = loaded.keys || {};
+    const mod = loaded.mod || {};
+    $("key_menu").value = keys.menu || DEFAULT_KEYS.menu;
+    $("key_toggle").value = keys.toggle_reveal || DEFAULT_KEYS.toggle_reveal;
+    $("save_waypoint").value = keys.save_waypoint || DEFAULT_KEYS.save_waypoint;
+    $("go_waypoint").value = keys.go_waypoint || DEFAULT_KEYS.go_waypoint;
+    $("map_enabled").checked = bool(mod.map_enabled, true);
+    $("spot_enabled").checked = bool(mod.spot_enabled, true);
+    $("auto_reveal").checked = bool(mod.auto_reveal, false);
+    $("show_region_rings").checked = bool(mod.show_region_rings, false);
+    $("region_banners").checked = bool(mod.region_banners, true);
     setSelectedRegions(mod.enabled_regions !== undefined ? String(mod.enabled_regions) : "all");
     updatePreview();
   }
@@ -318,48 +438,113 @@
       : slugs.length === 0
         ? "none"
         : slugs.join(",");
-    return {
-      keys: {
-        menu: ($("key_menu").value || "F12").trim(),
-        toggle_reveal: ($("key_toggle").value || "Shift+M").trim(),
-      },
-      mod: {
+    return Object.assign({}, loaded, {
+      keys: Object.assign({}, loaded.keys, {
+        menu: keyValue("key_menu", DEFAULT_KEYS.menu),
+        toggle_reveal: keyValue("key_toggle", DEFAULT_KEYS.toggle_reveal),
+        save_waypoint: keyValue("save_waypoint", DEFAULT_KEYS.save_waypoint),
+        go_waypoint: keyValue("go_waypoint", DEFAULT_KEYS.go_waypoint),
+      }),
+      mod: Object.assign({}, loaded.mod, {
+        map_enabled: $("map_enabled").checked,
+        spot_enabled: $("spot_enabled").checked,
         auto_reveal: $("auto_reveal").checked,
         show_region_rings: $("show_region_rings").checked,
         region_banners: $("region_banners").checked,
         enabled_regions,
-      },
-    };
+      }),
+    });
   }
 
-  ["auto_reveal", "show_region_rings", "region_banners"].forEach((id) => {
-    $(id).addEventListener("change", updatePreview);
-  });
-  ["key_menu", "key_toggle"].forEach((id) => {
-    $(id).addEventListener("input", updatePreview);
-  });
-
-  $("saveBtn").addEventListener("click", () => {
-    window.viperMod.saveParsed(collectParsed());
+  function showStatus(text) {
     const st = $("status");
-    st.textContent = "Settings applied!";
+    st.textContent = text;
     st.className = "status ok";
     setTimeout(() => {
       st.innerHTML = "Saved to <code>mods/viper_unlock_map.toml</code>";
       st.className = "status";
-    }, 2200);
+    }, 3200);
+  }
+
+  function save(message) {
+    const parsed = collectParsed();
+    window.viperMod.saveParsed(parsed);
+    loaded = parsed;
+    showStatus(message || "Settings applied!");
+  }
+
+  // The [keys] entries of a small TOML file (enough for the Waypoint mod's settings).
+  function readKeys(text) {
+    const out = {};
+    let section = "";
+    for (const raw of String(text || "").split(/\r?\n/)) {
+      const line = raw.replace(/#.*$/, "").trim();
+      if (!line) continue;
+      const sec = line.match(/^\[\s*([^\]]+?)\s*\]$/);
+      if (sec) { section = sec[1]; continue; }
+      const kv = line.match(/^([A-Za-z0-9_-]+)\s*=\s*(.+)$/);
+      if (section !== "keys" || !kv) continue;
+      out[kv[1]] = kv[2].trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
+    }
+    return out;
+  }
+
+  // Players who rebound the old Waypoint mod's keys keep them: if this config doesn't bind the
+  // Saved Spot keys yet, take them from viper_waypoint.toml once and save.
+  function migrateWaypointKeys(parsed) {
+    if (migrationChecked) return;
+    migrationChecked = true;
+    const keys = (parsed && parsed.keys) || {};
+    if (keys.save_waypoint !== undefined || keys.go_waypoint !== undefined) return;
+    if (!window.viperMod || typeof window.viperMod.readFile !== "function") return;
+    window.viperMod.readFile(OLD_WAYPOINT_CONFIG).then((bytes) => {
+      const old = readKeys(new TextDecoder().decode(bytes));
+      const moved = {};
+      for (const k of ["save_waypoint", "go_waypoint"]) {
+        if (old[k] && old[k] !== DEFAULT_KEYS[k]) moved[k] = old[k];
+      }
+      if (!Object.keys(moved).length) return;
+      if (moved.save_waypoint) $("save_waypoint").value = moved.save_waypoint;
+      if (moved.go_waypoint) $("go_waypoint").value = moved.go_waypoint;
+      updatePreview();
+      save("Carried over your Waypoint keys");
+    }).catch(() => {});
+  }
+
+  ["map_enabled", "spot_enabled", "auto_reveal", "show_region_rings", "region_banners"].forEach((id) => {
+    $(id).addEventListener("change", updatePreview);
+  });
+  ["key_menu", "key_toggle", "save_waypoint", "go_waypoint"].forEach((id) => {
+    $(id).addEventListener("input", updatePreview);
+  });
+  document.querySelectorAll("button.chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $("save_waypoint").value = btn.dataset.save;
+      $("go_waypoint").value = btn.dataset.go;
+      updatePreview();
+    });
   });
 
+  $("saveBtn").addEventListener("click", () => save());
+
   $("resetBtn").addEventListener("click", () => {
+    const current = loaded;
     applyState({
-      keys: { menu: "F12", toggle_reveal: "Shift+M" },
-      mod: { auto_reveal: false, show_region_rings: false, region_banners: true, enabled_regions: "all" },
+      keys: Object.assign({}, current.keys, DEFAULT_KEYS),
+      mod: Object.assign({}, current.mod, {
+        map_enabled: true, spot_enabled: true, auto_reveal: false,
+        show_region_rings: false, region_banners: true, enabled_regions: "all",
+      }),
     });
+    loaded = current;
   });
 
   updatePreview();
   if (window.viperMod && window.viperMod.onConfig) {
-    window.viperMod.onConfig((_raw, parsed) => applyState(parsed));
+    window.viperMod.onConfig((_raw, parsed) => {
+      applyState(parsed);
+      migrateWaypointKeys(parsed);
+    });
   }
 </script>
 </body>

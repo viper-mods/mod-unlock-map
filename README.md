@@ -1,11 +1,41 @@
 # Leonida Atlas (Unlock Map)
 
 Reveal and explore all 6 regions of Leonida: color-coded landmark blips, region outlines, GPS
-waypoints, custom pins and safe-drop fast travel. F12 opens the Atlas menu, Shift+M toggles the
-blips.
+waypoints, custom pins and safe-drop fast travel, plus a Saved Spot you can return to with one key.
 
 A [VIper](https://github.com/viper-community/viper) mod for GTA VI. Install it from the mod store
 in the VIper launcher.
+
+## Keys
+
+| Key     | Action          | What it does                                          |
+|---------|-----------------|-------------------------------------------------------|
+| F12     | `menu`          | Opens the Leonida Atlas menu (Map & Landmarks, Saved Spot) |
+| Shift+M | `toggle_reveal` | Shows or hides all Atlas blips                        |
+| F10     | `save_waypoint` | Saves where you stand and which way you face          |
+| F11     | `go_waypoint`   | Takes you back to the saved spot                      |
+
+Rebind them on the launcher's settings page, or in `mods/viper_unlock_map.toml`:
+
+```toml
+[keys]
+menu = "F12"
+toggle_reveal = "Shift+M"
+save_waypoint = "Ctrl+F10"
+go_waypoint = "Ctrl+F11"
+
+[mod]
+map_enabled = true        # the map part: blips, outlines, banners, browsing, pins
+spot_enabled = true       # the Saved Spot keys
+auto_reveal = false       # reveal the blips when you load into the world
+show_region_rings = false # outlines around the 6 regions
+region_banners = true     # a banner when you enter a region
+enabled_regions = "all"   # or e.g. "vice_city,leonida_keys"
+```
+
+Pins and the saved spot are kept in `mods/viper-unlock-map/store.txt`.
+
+This mod replaces the Waypoint mod: its F10/F11 keys became the Saved Spot.
 
 ## Building
 
