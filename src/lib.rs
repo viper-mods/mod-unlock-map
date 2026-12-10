@@ -5,7 +5,7 @@
 //! | Action / Menu   | Default  | What it does                                                     |
 //! |-----------------|----------|------------------------------------------------------------------|
 //! | `menu`          | F12      | Opens the Leonida Atlas menu (Map & Landmarks, Saved Spot).      |
-//! | `toggle_reveal` | Alt+M    | Reveals or hides all enabled Leonida landmark & region blips.    |
+//! | `toggle_reveal` | 0        | Reveals or hides all enabled Leonida landmark & region blips.    |
 //! | `save_waypoint` | Ctrl+F10 | Saves where you stand and which way you face (the Saved Spot).   |
 //! | `go_waypoint`   | Ctrl+F11 | Takes you back to the Saved Spot.                                |
 //!
@@ -15,9 +15,11 @@
 //!
 //! The Saved Spot keys keep the action names of the Waypoint mod it replaces, so `[keys]
 //! save_waypoint = ...` / `go_waypoint = ...` lines written for Waypoint still apply. The
-//! defaults use modifiers because the launcher hands out bare F5-F12 as other mods' menu keys, and
-//! VIper itself uses Shift+M. In-game text names the keys from the config, so it follows
-//! a player's own bindings.
+//! Saved Spot keys use Ctrl because the launcher hands out bare F5-F12 as other mods' menu keys; the
+//! reveal toggle is the digit-row 0, which nothing else binds (Shift+M is VIper's multiplayer
+//! interaction key, and M opens the game's map with Keyboard and Mouse Settings). Keys an earlier
+//! version wrote as defaults move to these once (see [`keys`]). In-game text names the keys from
+//! the config, so it follows a player's own bindings.
 //!
 //! Note on native pause-map fog-of-war: `crates/viper` does not yet expose a typed fog-of-war
 //! reveal API. Until it does, the Atlas reveals all Leonida regions and landmarks via named map
@@ -28,6 +30,7 @@
 
 extern crate alloc;
 
+mod keys;
 mod places;
 
 use alloc::format;
@@ -38,7 +41,10 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use viper::menu::{Event, Menu, MenuHandler, Page, Row};
-use viper::{Args, Blip, BlipType, Chord, Error, Game, GameEvent, Key, Mod, Result, Vec3, Zone};
+use viper::{Args, Blip, BlipType, Chord, Error, Flow, Game, GameEvent, Key, Mod, Result, Vec3, Zone};
+use viper_rt::config::Config;
+
+use keys::{KEY_GO, KEY_MENU, KEY_REVEAL, KEY_SAVE};
 
 use places::{format_distance, format_enabled_regions, matches_query, nearest_region, parse_enabled_regions, Region, LANDMARKS};
 
@@ -88,10 +94,31 @@ fn forget_spot(g: &Game<'_>) -> bool {
     had
 }
 
+/// How long the saved heading is held after the jump back (ms), and how far the player may turn
+/// away from it before it is set again (radians, about 1 degree).
+const HOLD_HEADING_MS: u64 = 750;
+const HEADING_SLACK: f32 = 0.02;
+
 fn return_to_spot(g: &Game<'_>, spot: Spot) -> Result<()> {
     let me = g.player()?;
     me.teleport(spot.pos)?;
     me.set_heading(spot.heading)?;
+    // Turning the ped once does not stick: its movement keeps steering it to the way it faced
+    // before the jump (the heading came back about 180 degrees off when the player had turned
+    // around to walk away). Set it again every frame for a moment, until the ped stays put.
+    let (want, until) = (spot.heading, g.now_ms() + HOLD_HEADING_MS);
+    g.every(1, move |g| {
+        let Ok(me) = g.player() else { return Ok(Flow::Stop) };
+        let h = me.heading()?;
+        if viper_rt::math::wrap_angle(h - want).abs() > HEADING_SLACK {
+            me.set_heading(want)?;
+        }
+        if g.now_ms() < until {
+            return Ok(Flow::Continue);
+        }
+        viper::log!("unlock-map: facing {:.1} deg at the saved spot (saved {:.1})", h.to_degrees(), want.to_degrees());
+        Ok(Flow::Stop)
+    });
     viper::log!("unlock-map: back at the saved spot ({:.1}, {:.1}, {:.1})", spot.pos.x, spot.pos.y, spot.pos.z);
     let _ = g.subtitle("Back at your Saved Spot", 2500);
     Ok(())
@@ -100,12 +127,6 @@ fn return_to_spot(g: &Game<'_>, spot: Spot) -> Result<()> {
 fn no_spot_hint(g: &Game<'_>, save_key: &str) {
     let _ = g.help_text(&format!("No spot saved yet. Use Save Spot ({save_key}) where you want to come back to."), 4500);
 }
-
-/// Default hotkeys (rebindable under `[keys]`).
-const KEY_MENU: &str = "F12";
-const KEY_REVEAL: &str = "Alt+M";
-const KEY_SAVE: &str = "Ctrl+F10";
-const KEY_GO: &str = "Ctrl+F11";
 
 /// The keys as the player has them bound, for in-game text.
 #[derive(Clone, Debug, PartialEq)]
@@ -117,8 +138,9 @@ struct KeyLabels {
 }
 
 impl KeyLabels {
-    fn from_config(m: &Mod) -> Self {
-        let get = |action: &str, default: &str| key_label(m.key_setting(action), default);
+    /// `cfg`: the config after the one-time key move, when there is a file (else this start's).
+    fn from_config(m: &Mod, cfg: Option<&Config>) -> Self {
+        let get = |action: &str, default: &str| key_label(key_now(m, cfg, action), default);
         KeyLabels {
             menu: get("menu", KEY_MENU),
             reveal: get("toggle_reveal", KEY_REVEAL),
@@ -413,12 +435,48 @@ fn fast_travel_safe(g: &Game<'_>, name: &str, pos: Vec3) -> Result<()> {
 #[cfg(not(test))]
 viper::register!(register);
 
+/// `action`'s binding from now on: the migrated file's, else the one this start was given.
+fn key_now<'a>(m: &'a Mod, cfg: Option<&'a Config>, action: &str) -> Option<&'a str> {
+    match cfg {
+        Some(c) => c.get(&format!("keys.{action}")),
+        None => m.key_setting(action),
+    }
+}
+
+/// Registers `action` on `default` (or the player's binding), or, when the one-time key move has
+/// just changed its key, on the new key at once: under a name used only for this start, since the
+/// config this start was given still binds `action` itself to the old key. That name is never
+/// written anywhere, so the config and Key Bindings only ever see `action`.
+fn action_now<F>(m: &mut Mod, cfg: Option<&Config>, action: &str, default: Chord, run: F)
+where
+    F: FnMut(&Game<'_>) -> Result<()> + 'static,
+{
+    let now = cfg.and_then(|c| c.get(&format!("keys.{action}")));
+    match keys::moved_binding(m.key_setting(action), now) {
+        Some(chords) => {
+            viper::log!(
+                "unlock-map: `{action}` moved from {} to {} (the old default)",
+                m.key_setting(action).unwrap_or("").trim(),
+                now.unwrap_or("").trim()
+            );
+            m.action(&format!("{action}_moved"), chords, run);
+        }
+        None => {
+            m.action(action, default, run);
+        }
+    }
+}
+
 #[allow(dead_code)]
 fn register(m: &mut Mod) {
     m.author("VIper").description(
         "Reveal and explore the State of Leonida map with landmark blips, region outlines, GPS waypoints and fast travel, \
          and save a spot to return to with one key.",
     );
+
+    // The one-time key move, before anything is bound (see `keys`).
+    let cfg = keys::load_and_migrate().map(|t| Config::parse(&t).0);
+    let cfg = cfg.as_ref();
 
     let state = Rc::new(RefCell::new(AtlasState {
         map_enabled: m.setting_bool("map_enabled").unwrap_or(true),
@@ -431,7 +489,7 @@ fn register(m: &mut Mod) {
         landmark_blips: Vec::new(),
         region_blips: Vec::new(),
         focused_name: None,
-        keys: KeyLabels::from_config(m),
+        keys: KeyLabels::from_config(m, cfg),
     }));
 
     // Region zones, so entering a major Leonida region can display a discovery banner.
@@ -443,10 +501,10 @@ fn register(m: &mut Mod) {
     // The Leonida Atlas menu on F12 (rebindable via [keys] menu = "..."; the launcher assigns one).
     m.menu(Key::F12, AtlasMenu::new(state.clone()));
 
-    // Quick-toggle reveal on Alt+M (rebindable via [keys] toggle_reveal = "...").
+    // Quick-toggle reveal on 0 (rebindable via [keys] toggle_reveal = "...").
     {
         let st = state.clone();
-        m.action("toggle_reveal", Chord::new(Key::M).alt(), move |g| {
+        action_now(m, cfg, "toggle_reveal", Chord::new(Key::D0), move |g| {
             let mut s = st.borrow_mut();
             if !s.map_enabled {
                 viper::log!("unlock-map: map features are off; toggle_reveal ignored");
@@ -473,7 +531,7 @@ fn register(m: &mut Mod) {
     // the Waypoint mod this part replaces, so its key bindings carry over.
     {
         let st = state.clone();
-        m.action("save_waypoint", Chord::new(Key::F10).ctrl(), move |g| {
+        action_now(m, cfg, "save_waypoint", Chord::new(Key::F10).ctrl(), move |g| {
             if !st.borrow().spot_enabled {
                 return Ok(());
             }
@@ -487,7 +545,7 @@ fn register(m: &mut Mod) {
     }
     {
         let st = state.clone();
-        m.action("go_waypoint", Chord::new(Key::F11).ctrl(), move |g| {
+        action_now(m, cfg, "go_waypoint", Chord::new(Key::F11).ctrl(), move |g| {
             if !st.borrow().spot_enabled {
                 return Ok(());
             }

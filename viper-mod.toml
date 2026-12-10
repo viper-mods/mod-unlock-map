@@ -2,7 +2,7 @@
 id = "unlock-map"
 dll = "viper_unlock_map.dll"
 name = "Leonida Atlas (Unlock Map)"
-description = "Reveal and explore all 6 regions of Leonida: color-coded landmark blips, region outlines, GPS waypoints, custom pins and safe-drop fast travel (F12 menu, Alt+M toggles the blips). Includes Saved Spot: Ctrl+F10 saves where you stand, Ctrl+F11 takes you back."
+description = "Reveal and explore all 6 regions of Leonida: color-coded landmark blips, region outlines, GPS waypoints, custom pins and safe-drop fast travel (F12 menu, 0 toggles the blips). Includes Saved Spot: Ctrl+F10 saves where you stand, Ctrl+F11 takes you back."
 license = "GPL-3.0-or-later"
 abi = 2
 ui = "viper_unlock_map.ui.html"

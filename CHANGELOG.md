@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.2.2
+
+- The quick blip toggle is now the digit-row **0** (was Alt+M). With Keyboard and Mouse Settings, M
+  is the game's map key and Alt switches shoulders, so Alt+M also opened the map. Nothing in the
+  game, VIper or another store mod uses 0.
+- Keys earlier versions wrote into the settings file as defaults now move to the new ones, once:
+  Save Spot F10 -> Ctrl+F10, Return to Spot F11 -> Ctrl+F11, toggle Shift+M or Alt+M -> 0. The
+  settings page saves all keys, so these old defaults stayed for everyone who had saved it. They
+  move in the first game after the update. Keys you chose yourself are kept, and so is an old key
+  you pick again afterwards.
+- Return to Saved Spot faces the way you saved again. The heading was set once and the ped's
+  movement turned it back to where it faced before the jump.
+
 ## v0.2.1
 
 - New default keys, so no other store mod or VIper itself shares them: Save Spot is

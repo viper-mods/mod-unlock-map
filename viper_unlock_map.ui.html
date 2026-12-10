@@ -274,8 +274,8 @@
         <div class="grid">
           <div class="field">
             <label for="key_toggle">Quick Toggle Reveal</label>
-            <input id="key_toggle" type="text" value="Alt+M" placeholder="Alt+M" />
-            <small>Shows or hides all Atlas blips</small>
+            <input id="key_toggle" type="text" value="0" placeholder="0" />
+            <small>Shows or hides all Atlas blips (0 is the digit-row key)</small>
           </div>
         </div>
       </div>
@@ -319,7 +319,7 @@
     </div>
 
     <div class="preview">
-      <span>Atlas: <code id="previewText">6/6 regions · F12 menu · Alt+M toggle · Ctrl+F10/Ctrl+F11 spot</code></span>
+      <span>Atlas: <code id="previewText">6/6 regions · F12 menu · 0 toggle · Ctrl+F10/Ctrl+F11 spot</code></span>
       <span id="previewBadge" class="pill">Manual</span>
     </div>
 
@@ -341,7 +341,7 @@
     { slug: "ambrosia",      name: "Ambrosia",      color: "#f87171" },
     { slug: "mount_kalaga",  name: "Mount Kalaga",  color: "#a78bfa" },
   ];
-  const DEFAULT_KEYS = { menu: "F12", toggle_reveal: "Alt+M", save_waypoint: "Ctrl+F10", go_waypoint: "Ctrl+F11" };
+  const DEFAULT_KEYS = { menu: "F12", toggle_reveal: "0", save_waypoint: "Ctrl+F10", go_waypoint: "Ctrl+F11" };
   // The Waypoint mod this page's Saved Spot part replaces kept its keys here; its defaults were F10/F11.
   const WAYPOINT_DEFAULT_KEYS = { save_waypoint: "F10", go_waypoint: "F11" };
   const OLD_WAYPOINT_CONFIG = "viper_waypoint.toml";
