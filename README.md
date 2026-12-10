@@ -12,8 +12,8 @@ in the VIper launcher.
 |---------|-----------------|-------------------------------------------------------|
 | F12     | `menu`          | Opens the Leonida Atlas menu (Map & Landmarks, Saved Spot) |
 | 0       | `toggle_reveal` | Shows or hides all Atlas blips (the digit-row 0)      |
-| Ctrl+F10 | `save_waypoint` | Saves where you stand and which way you face         |
-| Ctrl+F11 | `go_waypoint`   | Takes you back to the saved spot                     |
+| Numpad1  | `save_waypoint` | Saves where you stand and which way you face         |
+| Numpad2  | `go_waypoint`   | Takes you back to the saved spot                     |
 
 The launcher's Key Bindings tab may give the menu another free F key. Rebind them there, on the
 launcher's settings page, or in `mods/viper_unlock_map.toml`:
@@ -22,8 +22,8 @@ launcher's settings page, or in `mods/viper_unlock_map.toml`:
 [keys]
 menu = "F12"
 toggle_reveal = "0"
-save_waypoint = "Ctrl+F10"
-go_waypoint = "Ctrl+F11"
+save_waypoint = "Numpad1"
+go_waypoint = "Numpad2"
 
 [mod]
 map_enabled = true        # the map part: blips, outlines, banners, browsing, pins
@@ -36,7 +36,7 @@ enabled_regions = "all"   # or e.g. "vice_city,leonida_keys"
 
 Pins and the saved spot are kept in `mods/viper-unlock-map/store.txt`.
 
-This mod replaces the Waypoint mod: its keys became the Saved Spot (now Ctrl+F10/Ctrl+F11 by default).
+This mod replaces the Waypoint mod: its keys became the Saved Spot (now Numpad1/Numpad2 by default).
 
 Earlier versions wrote their default keys into the settings file (F10, F11, Shift+M, and Alt+M in
 0.2.1). A key still on one of those moves to today's default once, recorded as

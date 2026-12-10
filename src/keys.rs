@@ -1,10 +1,14 @@
 //! Default hotkeys, and the one-time move of keys that are still on an old default.
 //!
-//! Earlier versions put their defaults into `mods\viper_unlock_map.toml`: 0.2.0's and 0.2.1's
-//! settings page writes all four keys when saved, and players coming from the Waypoint mod got its
+//! Earlier versions put their defaults into `mods\viper_unlock_map.toml`: the settings page of
+//! 0.2.0-0.2.3 writes all four keys when saved, and players coming from the Waypoint mod got its
 //! keys carried over. Such a key looks like the player's own, so a new default would never reach
 //! them. [`migrate`] moves exactly those old defaults to today's once, and records that in
 //! `[mod] keys_version`; every other binding stays as it is.
+//!
+//! Defaults are plain keys that neither Keyboard and Mouse Settings, the game, VIper nor another
+//! store mod uses: no Ctrl / Shift / Alt chord (Keyboard and Mouse Settings binds Ctrl = dive,
+//! Shift = sprint, Alt = switch shoulder).
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -18,17 +22,21 @@ pub const KEY_MENU: &str = "F12";
 /// mod binds. Shift+M (0.2.0) is multiplayer's interaction key; Alt+M (0.2.1) also pressed M, the
 /// map key, and Alt (switch shoulder) with Keyboard and Mouse Settings.
 pub const KEY_REVEAL: &str = "0";
-pub const KEY_SAVE: &str = "Ctrl+F10";
-pub const KEY_GO: &str = "Ctrl+F11";
+/// Number-pad 1 and 2 (Ctrl+F10 / Ctrl+F11 in 0.2.1-0.2.3, F10 / F11 before).
+pub const KEY_SAVE: &str = "Numpad1";
+pub const KEY_GO: &str = "Numpad2";
 
 /// `[mod] keys_version` once the keys have been moved.
-pub const KEYS_VERSION: &str = "2";
+pub const KEYS_VERSION: u32 = 3;
 
-/// Per action: the values an earlier version wrote as defaults, and where they move.
-pub const OLD_DEFAULTS: [(&str, &[&str], &str); 3] = [
-    ("toggle_reveal", &["Shift+M", "Alt+M"], KEY_REVEAL),
-    ("save_waypoint", &["F10"], KEY_SAVE),
-    ("go_waypoint", &["F11"], KEY_GO),
+/// Per action: the values an earlier version wrote as defaults, the `keys_version` below which
+/// they are still moved (after that they are the player's choice), and where they move.
+pub const OLD_DEFAULTS: [(&str, u32, &[&str], &str); 5] = [
+    ("toggle_reveal", 2, &["Shift+M", "Alt+M"], KEY_REVEAL),
+    ("save_waypoint", 2, &["F10"], KEY_SAVE),
+    ("go_waypoint", 2, &["F11"], KEY_GO),
+    ("save_waypoint", 3, &["Ctrl+F10"], KEY_SAVE),
+    ("go_waypoint", 3, &["Ctrl+F11"], KEY_GO),
 ];
 
 /// Whether `value` binds exactly the keys of `old` (so `alt+m` matches `Alt+M`).
@@ -43,16 +51,17 @@ fn same_binding(value: &str, old: &str) -> bool {
 /// anything changed (`None`: leave the file alone).
 pub fn migrate(text: &str) -> Option<String> {
     let (mut cfg, _) = Config::parse(text);
-    if cfg.get("mod.keys_version").is_some() {
+    let done = cfg.get("mod.keys_version").and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(0);
+    if done >= KEYS_VERSION {
         return None;
     }
-    for (action, olds, new) in OLD_DEFAULTS {
+    for (action, before, olds, new) in OLD_DEFAULTS {
         let key = alloc::format!("keys.{action}");
-        if cfg.get(&key).is_some_and(|v| olds.iter().any(|old| same_binding(v, old))) {
+        if done < before && cfg.get(&key).is_some_and(|v| olds.iter().any(|old| same_binding(v, old))) {
             cfg.set(&key, new);
         }
     }
-    cfg.set("mod.keys_version", KEYS_VERSION);
+    cfg.set("mod.keys_version", &alloc::string::ToString::to_string(&KEYS_VERSION));
     Some(cfg.to_toml())
 }
 
@@ -157,11 +166,11 @@ mod tests {
         let text = migrate(old).expect("moved");
         let cfg = keys_of(&text);
         assert_eq!(cfg.get("keys.toggle_reveal"), Some("0"));
-        assert_eq!(cfg.get("keys.save_waypoint"), Some("Ctrl+F10"));
-        assert_eq!(cfg.get("keys.go_waypoint"), Some("Ctrl+F11"));
+        assert_eq!(cfg.get("keys.save_waypoint"), Some("Numpad1"));
+        assert_eq!(cfg.get("keys.go_waypoint"), Some("Numpad2"));
         assert_eq!(cfg.get("keys.menu"), Some("F7"), "the menu key is the launcher's");
         assert_eq!(cfg.get("mod.map_enabled"), Some("true"), "other settings stay");
-        assert_eq!(cfg.get("mod.keys_version"), Some(KEYS_VERSION));
+        assert_eq!(cfg.get("mod.keys_version"), Some("3"));
         assert_eq!(migrate(&text), None, "it runs once");
 
         // This start was given the old file: the moved keys are bound to their new keys now.
@@ -171,8 +180,8 @@ mod tests {
             moved_binding(was.get(&k), cfg.get(&k))
         };
         assert_eq!(moved("toggle_reveal"), Some(alloc::vec![Chord::new(Key::D0)]));
-        assert_eq!(moved("save_waypoint"), Some(alloc::vec![Chord::new(Key::F10).ctrl()]));
-        assert_eq!(moved("go_waypoint"), Some(alloc::vec![Chord::new(Key::F11).ctrl()]));
+        assert_eq!(moved("save_waypoint"), Some(alloc::vec![Chord::new(Key::Numpad1)]));
+        assert_eq!(moved("go_waypoint"), Some(alloc::vec![Chord::new(Key::Numpad2)]));
         assert_eq!(moved("menu"), None);
         // The next start is given the migrated file: nothing moves.
         let again = keys_of(&cfg.to_toml());
@@ -183,7 +192,30 @@ mod tests {
     fn the_0_2_1_reveal_default_moves_too() {
         let cfg = keys_of(&migrate("[keys]\ntoggle_reveal = \"alt+m\"\nsave_waypoint = \"Ctrl+F10\"\n").unwrap());
         assert_eq!(cfg.get("keys.toggle_reveal"), Some("0"));
-        assert_eq!(cfg.get("keys.save_waypoint"), Some("Ctrl+F10"));
+        assert_eq!(cfg.get("keys.save_waypoint"), Some("Numpad1"));
+    }
+
+    #[test]
+    fn the_0_2_1_keys_move_to_the_number_pad() {
+        // What the 0.2.1-0.2.3 settings page saved after the 0.2.2 move (keys_version 2).
+        let v2 = "[keys]\nmenu = \"F9\"\ntoggle_reveal = \"0\"\nsave_waypoint = \"ctrl+f10\"\ngo_waypoint = \"Ctrl+F11\"\n\n[mod]\nkeys_version = \"2\"\n";
+        let text = migrate(v2).expect("moved");
+        let cfg = keys_of(&text);
+        assert_eq!(cfg.get("keys.save_waypoint"), Some("Numpad1"));
+        assert_eq!(cfg.get("keys.go_waypoint"), Some("Numpad2"));
+        assert_eq!(cfg.get("keys.toggle_reveal"), Some("0"));
+        assert_eq!(cfg.get("mod.keys_version"), Some("3"));
+        assert_eq!(migrate(&text), None, "it runs once");
+        let was = keys_of(v2);
+        assert_eq!(
+            moved_binding(was.get("keys.save_waypoint"), cfg.get("keys.save_waypoint")),
+            Some(alloc::vec![Chord::new(Key::Numpad1)])
+        );
+
+        // F10 chosen after the 0.2.2 move stays; so does anything after this one.
+        let chosen = keys_of(&migrate("[keys]\nsave_waypoint = \"F10\"\n\n[mod]\nkeys_version = \"2\"\n").unwrap());
+        assert_eq!(chosen.get("keys.save_waypoint"), Some("F10"));
+        assert_eq!(migrate("[keys]\nsave_waypoint = \"Ctrl+F10\"\n\n[mod]\nkeys_version = \"3\"\n"), None);
     }
 
     #[test]
@@ -195,7 +227,7 @@ mod tests {
         assert_eq!(cfg.get("keys.go_waypoint"), Some("none"));
 
         // Once moved, picking an old default again is the player's choice.
-        let chosen = "[keys]\nsave_waypoint = \"F10\"\n\n[mod]\nkeys_version = \"2\"\n";
+        let chosen = "[keys]\nsave_waypoint = \"F10\"\n\n[mod]\nkeys_version = \"3\"\n";
         assert_eq!(migrate(chosen), None);
 
         // Missing keys stay missing (the compiled defaults apply).

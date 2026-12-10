@@ -6,8 +6,8 @@
 //! |-----------------|----------|------------------------------------------------------------------|
 //! | `menu`          | F12      | Opens the Leonida Atlas menu (Map & Landmarks, Saved Spot).      |
 //! | `toggle_reveal` | 0        | Reveals or hides all enabled Leonida landmark & region blips.    |
-//! | `save_waypoint` | Ctrl+F10 | Saves where you stand and which way you face (the Saved Spot).   |
-//! | `go_waypoint`   | Ctrl+F11 | Takes you back to the Saved Spot.                                |
+//! | `save_waypoint` | Numpad1  | Saves where you stand and which way you face (the Saved Spot).   |
+//! | `go_waypoint`   | Numpad2  | Takes you back to the Saved Spot.                                |
 //!
 //! Each part can be turned off on its own (`[mod] map_enabled`, `[mod] spot_enabled`, or in the
 //! menu). The Saved Spot is kept in the mod's store, so it survives a restart; it shows on the map
@@ -230,10 +230,23 @@ fn key_label(raw: Option<&str>, default: &str) -> String {
     let v = raw.map(str::trim).unwrap_or(default);
     let first = v.split(',').next().unwrap_or("").trim();
     if first.is_empty() || first.eq_ignore_ascii_case("none") {
-        "no key".to_string()
-    } else {
-        first.to_string()
+        return "no key".to_string();
     }
+    // The number pad as the player reads it: `Num 1` for `Numpad1`, `Num /` for `NumpadDivide`.
+    let lower = first.to_ascii_lowercase();
+    if let Some(rest) = lower.strip_prefix("numpad").or_else(|| lower.strip_prefix("num")) {
+        let sym = match rest {
+            "divide" | "slash" => "/",
+            "multiply" | "star" => "*",
+            "subtract" | "minus" => "-",
+            "add" | "plus" => "+",
+            "decimal" | "dot" => ".",
+            d if d.len() == 1 && d.as_bytes()[0].is_ascii_digit() => d,
+            _ => return first.to_string(),
+        };
+        return format!("Num {sym}");
+    }
+    first.to_string()
 }
 
 /// A unified entry in the Atlas: a built-in landmark, a user-saved custom pin, or the Saved Spot.
@@ -601,11 +614,11 @@ fn register(m: &mut Mod) {
         });
     }
 
-    // Saved Spot: Ctrl+F10 saves where you stand, Ctrl+F11 takes you back. The action names are those of
+    // Saved Spot: Num 1 saves where you stand, Num 2 takes you back. The action names are those of
     // the Waypoint mod this part replaces, so its key bindings carry over.
     {
         let st = state.clone();
-        action_now(m, cfg, "save_waypoint", Chord::new(Key::F10).ctrl(), move |g| {
+        action_now(m, cfg, "save_waypoint", Chord::new(Key::Numpad1), move |g| {
             if !st.borrow().spot_enabled {
                 return Ok(());
             }
@@ -619,7 +632,7 @@ fn register(m: &mut Mod) {
     }
     {
         let st = state.clone();
-        action_now(m, cfg, "go_waypoint", Chord::new(Key::F11).ctrl(), move |g| {
+        action_now(m, cfg, "go_waypoint", Chord::new(Key::Numpad2), move |g| {
             if !st.borrow().spot_enabled {
                 return Ok(());
             }
@@ -1308,7 +1321,9 @@ mod tests {
 
     #[test]
     fn key_labels_follow_the_config() {
-        assert_eq!(key_label(None, KEY_SAVE), "Ctrl+F10");
+        assert_eq!(key_label(None, KEY_SAVE), "Num 1");
+        assert_eq!(key_label(Some("Numpad2"), KEY_GO), "Num 2");
+        assert_eq!(key_label(Some("Ctrl+F10"), KEY_SAVE), "Ctrl+F10");
         assert_eq!(key_label(Some("F10"), KEY_SAVE), "F10", "a custom binding is shown");
         assert_eq!(key_label(Some("none"), KEY_SAVE), "no key");
         assert_eq!(key_label(Some("F4, M"), KEY_MENU), "F4");

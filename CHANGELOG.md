@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.2.4
+
+- Built on VIper framework 9d713180: menu text that is too long now shrinks, then ends in "…".
+- New default keys for the Saved Spot, plain number-pad keys: Save Spot **Num 1** (was Ctrl+F10),
+  Return to Spot **Num 2** (was Ctrl+F11). With Keyboard and Mouse Settings, Ctrl also made you
+  dive. Keys still on an earlier default (Ctrl+F10 / Ctrl+F11, or F10 / F11 from 0.2.0 and the
+  Waypoint mod, which the settings page wrote into the settings file) move once, in the same game;
+  keys you set yourself stay. The menu, its hints and the settings page show the new keys.
+
 ## v0.2.3
 
 - Return to Saved Spot faces the saved way for good. 0.2.2 turned the body and held it for 0.75 s,

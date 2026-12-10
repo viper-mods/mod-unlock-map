@@ -296,20 +296,20 @@
         <div class="grid">
           <div class="field">
             <label for="save_waypoint">Save Spot</label>
-            <input id="save_waypoint" type="text" value="Ctrl+F10" placeholder="Ctrl+F10" />
+            <input id="save_waypoint" type="text" value="Numpad1" placeholder="Numpad1" />
             <small>Remembers your position and heading</small>
           </div>
           <div class="field">
             <label for="go_waypoint">Return to Spot</label>
-            <input id="go_waypoint" type="text" value="Ctrl+F11" placeholder="Ctrl+F11" />
+            <input id="go_waypoint" type="text" value="Numpad2" placeholder="Numpad2" />
             <small>Takes you straight back there</small>
           </div>
         </div>
         <div class="presets">
           <span class="presets-label">Quick presets:</span>
+          <button type="button" class="chip" data-save="Numpad1" data-go="Numpad2">Numpad1 / Numpad2</button>
           <button type="button" class="chip" data-save="Ctrl+F10" data-go="Ctrl+F11">Ctrl+F10 / Ctrl+F11</button>
           <button type="button" class="chip" data-save="Alt+F10" data-go="Alt+F11">Alt+F10 / Alt+F11</button>
-          <button type="button" class="chip" data-save="Numpad1" data-go="Numpad2">Numpad1 / Numpad2</button>
         </div>
       </div>
     </div>
@@ -319,7 +319,7 @@
     </div>
 
     <div class="preview">
-      <span>Atlas: <code id="previewText">6/6 regions · F12 menu · 0 toggle · Ctrl+F10/Ctrl+F11 spot</code></span>
+      <span>Atlas: <code id="previewText">6/6 regions · F12 menu · 0 toggle · Numpad1/Numpad2 spot</code></span>
       <span id="previewBadge" class="pill">Manual</span>
     </div>
 
@@ -341,7 +341,7 @@
     { slug: "ambrosia",      name: "Ambrosia",      color: "#f87171" },
     { slug: "mount_kalaga",  name: "Mount Kalaga",  color: "#a78bfa" },
   ];
-  const DEFAULT_KEYS = { menu: "F12", toggle_reveal: "0", save_waypoint: "Ctrl+F10", go_waypoint: "Ctrl+F11" };
+  const DEFAULT_KEYS = { menu: "F12", toggle_reveal: "0", save_waypoint: "Numpad1", go_waypoint: "Numpad2" };
   // The Waypoint mod this page's Saved Spot part replaces kept its keys here; its defaults were F10/F11.
   const WAYPOINT_DEFAULT_KEYS = { save_waypoint: "F10", go_waypoint: "F11" };
   const OLD_WAYPOINT_CONFIG = "viper_waypoint.toml";
