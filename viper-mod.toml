@@ -1,0 +1,8 @@
+# What the VIper marketplace needs to know about this mod. The version is the one in Cargo.toml.
+id = "unlock-map"
+dll = "viper_unlock_map.dll"
+name = "Leonida Atlas (Unlock Map)"
+description = "Reveal and explore all 6 regions of Leonida with toggleable color-coded landmark blips, region outlines, GPS waypoints, custom persistent pins, and safe-drop fast travel. Press F12 to open the Leonida Atlas menu or Shift+M to toggle all blips."
+license = "GPL-3.0-or-later"
+abi = 2
+ui = "viper_unlock_map.ui.html"
