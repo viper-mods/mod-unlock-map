@@ -55,15 +55,9 @@ impl Region {
         }
     }
 
-    pub const fn tagline(self) -> &'static str {
-        match self {
-            Region::ViceCity => "Neon beachfronts, downtown skyline & VCIA",
-            Region::LeonidaKeys => "Tropical archipelago, reefs & causeways",
-            Region::Grassrivers => "Untamed wetlands, mangroves & airboat trails",
-            Region::PortGellhorn => "Forgotten coast, pawn strips & penitentiary",
-            Region::Ambrosia => "Industrial heartland & sugar refineries",
-            Region::MountKalaga => "Northern wilderness, overlooks & river trails",
-        }
+    /// The region's one-line description, in the player's language.
+    pub fn tagline(self) -> String {
+        crate::TR.t(&format!("tagline.{}", self.slug()))
     }
 
     /// Center point and approximate radius (metres) used for region outline blips & entry zones.
@@ -110,7 +104,15 @@ pub struct Landmark {
     pub name: &'static str,
     pub region: Region,
     pub pos: Vec3,
-    pub summary: &'static str,
+    /// Its summary's key in the string tables (`landmark.<key>`).
+    pub key: &'static str,
+}
+
+impl Landmark {
+    /// The one-line summary, in the player's language.
+    pub fn summary(&self) -> String {
+        crate::TR.t(&format!("landmark.{}", self.key))
+    }
 }
 
 /// Built-in State of Leonida landmarks across all 6 regions.
@@ -120,126 +122,126 @@ pub const LANDMARKS: &[Landmark] = &[
         name: "Vice Beach & Ocean View",
         region: Region::ViceCity,
         pos: Vec3::new(1450.0, -1650.0, 12.0),
-        summary: "Iconic neon hotel strip along the eastern shoreline",
+        key: "vice_beach",
     },
     Landmark {
         name: "Vice City Downtown",
         region: Region::ViceCity,
         pos: Vec3::new(350.0, -850.0, 18.0),
-        summary: "Financial towers, elevated plazas and metro core",
+        key: "downtown",
     },
     Landmark {
         name: "Vice City Intl Airport (VCIA)",
         region: Region::ViceCity,
         pos: Vec3::new(-980.0, -2420.0, 14.0),
-        summary: "Main runways, hangars and terminal loop",
+        key: "airport",
     },
     Landmark {
         name: "Starfish Island",
         region: Region::ViceCity,
         pos: Vec3::new(820.0, -1120.0, 10.0),
-        summary: "Gated bayfront estates linking Vice Beach to the mainland",
+        key: "starfish_island",
     },
     Landmark {
         name: "Vice Harbor & Little Cuba",
         region: Region::ViceCity,
         pos: Vec3::new(-180.0, -1720.0, 10.0),
-        summary: "Container docks, marinas and bustling street markets",
+        key: "vice_harbor",
     },
     // Leonida Keys
     Landmark {
         name: "Key Lento Strip",
         region: Region::LeonidaKeys,
         pos: Vec3::new(-1650.0, -3450.0, 8.0),
-        summary: "Laid-back island bars, dive shops and palm-lined highway",
+        key: "key_lento",
     },
     Landmark {
         name: "Gator Keys Marina",
         region: Region::LeonidaKeys,
         pos: Vec3::new(-2580.0, -4050.0, 6.0),
-        summary: "Southernmost docks and shallow-water reefs",
+        key: "gator_keys",
     },
     Landmark {
         name: "Seven-Mile Causeway",
         region: Region::LeonidaKeys,
         pos: Vec3::new(-920.0, -3120.0, 14.0),
-        summary: "Ocean-spanning bridge connecting the mainland to the Keys",
+        key: "seven_mile",
     },
     // Grassrivers
     Landmark {
         name: "Grassrivers Airboat Outpost",
         region: Region::Grassrivers,
         pos: Vec3::new(-2250.0, -680.0, 6.0),
-        summary: "Marshland docks and swamp tour launch",
+        key: "airboat_outpost",
     },
     Landmark {
         name: "Cypress Bayou Watchtower",
         region: Region::Grassrivers,
         pos: Vec3::new(-2950.0, 320.0, 8.0),
-        summary: "Remote ranger tower overlooking the western wetlands",
+        key: "cypress_bayou",
     },
     Landmark {
         name: "Tamiami Canal Crossing",
         region: Region::Grassrivers,
         pos: Vec3::new(-1680.0, -1150.0, 7.0),
-        summary: "Swamp highway bridge bordering Vice City's western edge",
+        key: "tamiami_canal",
     },
     // Port Gellhorn
     Landmark {
         name: "Port Gellhorn Strip",
         region: Region::PortGellhorn,
         pos: Vec3::new(-3150.0, 1480.0, 14.0),
-        summary: "Coastline highway of motels, diners and pawn shops",
+        key: "gellhorn_strip",
     },
     Landmark {
         name: "Gellhorn Pawn & Motel Row",
         region: Region::PortGellhorn,
         pos: Vec3::new(-2780.0, 1820.0, 16.0),
-        summary: "Back-alley strip malls and late-night hangouts",
+        key: "gellhorn_row",
     },
     Landmark {
         name: "Leonida State Penitentiary",
         region: Region::PortGellhorn,
         pos: Vec3::new(-2150.0, 2450.0, 22.0),
-        summary: "Maximum-security correctional facility north of Gellhorn",
+        key: "penitentiary",
     },
     // Ambrosia
     Landmark {
         name: "Allied Crystal Sugar Refinery",
         region: Region::Ambrosia,
         pos: Vec3::new(-450.0, 1980.0, 24.0),
-        summary: "Massive industrial plant anchoring Ambrosia's skyline",
+        key: "sugar_refinery",
     },
     Landmark {
         name: "Ambrosia Freight Yard",
         region: Region::Ambrosia,
         pos: Vec3::new(180.0, 2250.0, 20.0),
-        summary: "Rail sidings, warehouses and biker club territory",
+        key: "freight_yard",
     },
     Landmark {
         name: "Lake Leonida Causeway",
         region: Region::Ambrosia,
         pos: Vec3::new(-780.0, 1340.0, 15.0),
-        summary: "Inland shoreline road skirting the central basin",
+        key: "lake_causeway",
     },
     // Mount Kalaga
     Landmark {
         name: "Mount Kalaga Overlook",
         region: Region::MountKalaga,
         pos: Vec3::new(420.0, 3850.0, 185.0),
-        summary: "High-altitude vista across northern Leonida",
+        key: "kalaga_overlook",
     },
     Landmark {
         name: "Kalaga River Trailhead",
         region: Region::MountKalaga,
         pos: Vec3::new(-320.0, 3420.0, 65.0),
-        summary: "Whitewater canyon, kayaks and backcountry dirt tracks",
+        key: "kalaga_trailhead",
     },
     Landmark {
         name: "Pinecrest Ranger Station",
         region: Region::MountKalaga,
         pos: Vec3::new(1120.0, 3280.0, 48.0),
-        summary: "National park outpost and northern hunting lodges",
+        key: "pinecrest",
     },
 ];
 /// Parses `[mod] enabled_regions` (comma-separated slugs, or `"all"` / `"none"`).
@@ -289,15 +291,16 @@ pub fn matches_query(haystack: &str, query: &str) -> bool {
     haystack.to_ascii_lowercase().contains(&q.to_ascii_lowercase())
 }
 
-/// Formats a distance in metres cleanly (`420 m` or `2.4 km`).
+/// Formats a distance in metres cleanly (`420 m` or `2.4 km`), in the player's language.
 pub fn format_distance(metres: f32) -> String {
     if !metres.is_finite() || metres < 0.0 {
         return String::new();
     }
     if metres >= 1000.0 {
-        format!("{:.1} km", metres / 1000.0)
+        let value = format!("{:.1}", metres / 1000.0).replace('.', &crate::TR.t("unit.decimal_point"));
+        crate::TR.f("unit.km", &[("value", &value)])
     } else {
-        format!("{:.0} m", metres)
+        crate::TR.f("unit.m", &[("value", &format!("{:.0}", metres))])
     }
 }
 

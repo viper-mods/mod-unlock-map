@@ -33,6 +33,31 @@ extern crate alloc;
 mod keys;
 mod places;
 
+/// The mod's in-game text, one table per language (see `i18n/en.toml`).
+pub(crate) static TR: viper::i18n::Strings = viper::i18n::Strings::new(&[
+    ("en", include_str!("../i18n/en.toml")),
+    ("es", include_str!("../i18n/es.toml")),
+    ("pt-BR", include_str!("../i18n/pt-BR.toml")),
+    ("fr", include_str!("../i18n/fr.toml")),
+    ("de", include_str!("../i18n/de.toml")),
+    ("it", include_str!("../i18n/it.toml")),
+    ("ru", include_str!("../i18n/ru.toml")),
+    ("pl", include_str!("../i18n/pl.toml")),
+    ("tr", include_str!("../i18n/tr.toml")),
+    ("uk", include_str!("../i18n/uk.toml")),
+    ("nl", include_str!("../i18n/nl.toml")),
+    ("cs", include_str!("../i18n/cs.toml")),
+    ("sv", include_str!("../i18n/sv.toml")),
+    ("da", include_str!("../i18n/da.toml")),
+    ("nb", include_str!("../i18n/nb.toml")),
+    ("fi", include_str!("../i18n/fi.toml")),
+    ("ro", include_str!("../i18n/ro.toml")),
+    ("hu", include_str!("../i18n/hu.toml")),
+    ("el", include_str!("../i18n/el.toml")),
+    ("id", include_str!("../i18n/id.toml")),
+    ("vi", include_str!("../i18n/vi.toml")),
+]);
+
 use alloc::format;
 use alloc::rc::Rc;
 use alloc::string::{String, ToString};
@@ -53,7 +78,16 @@ const MAX_CUSTOM_PINS: usize = 32;
 /// Store keys of the Saved Spot.
 const SPOT_POS: &str = "spot.pos";
 const SPOT_HEADING: &str = "spot.heading";
-const SPOT_NAME: &str = "Saved Spot";
+
+/// The Saved Spot's name (its blip, page and place entry), in the player's language.
+fn spot_name() -> String {
+    TR.t("spot.name")
+}
+
+/// "ON" / "OFF" for row details.
+fn on_off(on: bool) -> String {
+    TR.t(if on { "status.on" } else { "status.off" })
+}
 
 // Menu page IDs.
 const PAGE_MAIN: u32 = 1;
@@ -194,12 +228,12 @@ fn return_to_spot(g: &Game<'_>, spot: Spot) -> Result<()> {
         Ok(Flow::Stop)
     });
     viper::log!("unlock-map: back at the saved spot ({:.1}, {:.1}, {:.1})", spot.pos.x, spot.pos.y, spot.pos.z);
-    let _ = g.subtitle("Back at your Saved Spot", 2500);
+    let _ = g.subtitle(&TR.t("msg.spot_back"), 2500);
     Ok(())
 }
 
 fn no_spot_hint(g: &Game<'_>, save_key: &str) {
-    let _ = g.help_text(&format!("No spot saved yet. Use Save Spot ({save_key}) where you want to come back to."), 4500);
+    let _ = g.help_text(&TR.f("msg.no_spot", &[("save_key", save_key)]), 4500);
 }
 
 /// The keys as the player has them bound, for in-game text.
@@ -230,7 +264,7 @@ fn key_label(raw: Option<&str>, default: &str) -> String {
     let v = raw.map(str::trim).unwrap_or(default);
     let first = v.split(',').next().unwrap_or("").trim();
     if first.is_empty() || first.eq_ignore_ascii_case("none") {
-        return "no key".to_string();
+        return TR.t("key.none");
     }
     // The number pad as the player reads it: `Num 1` for `Numpad1`, `Num /` for `NumpadDivide`.
     let lower = first.to_ascii_lowercase();
@@ -258,19 +292,19 @@ enum AtlasEntry {
 }
 
 impl AtlasEntry {
-    fn name(&self) -> &str {
+    fn name(&self) -> String {
         match self {
-            AtlasEntry::Builtin(i) => LANDMARKS[*i].name,
-            AtlasEntry::Custom { name, .. } => name.as_str(),
-            AtlasEntry::Spot(_) => SPOT_NAME,
+            AtlasEntry::Builtin(i) => LANDMARKS[*i].name.to_string(),
+            AtlasEntry::Custom { name, .. } => name.clone(),
+            AtlasEntry::Spot(_) => spot_name(),
         }
     }
 
-    fn region_label(&self) -> &'static str {
+    fn region_label(&self) -> String {
         match self {
-            AtlasEntry::Builtin(i) => LANDMARKS[*i].region.name(),
-            AtlasEntry::Custom { .. } => "Custom Pin",
-            AtlasEntry::Spot(_) => SPOT_NAME,
+            AtlasEntry::Builtin(i) => LANDMARKS[*i].region.name().to_string(),
+            AtlasEntry::Custom { .. } => TR.t("entry.custom_pin"),
+            AtlasEntry::Spot(_) => spot_name(),
         }
     }
 
@@ -282,11 +316,11 @@ impl AtlasEntry {
         }
     }
 
-    fn summary(&self) -> &'static str {
+    fn summary(&self) -> String {
         match self {
-            AtlasEntry::Builtin(i) => LANDMARKS[*i].summary,
-            AtlasEntry::Custom { .. } => "Player-pinned Leonida location",
-            AtlasEntry::Spot(_) => "Where you last used Save Spot",
+            AtlasEntry::Builtin(i) => LANDMARKS[*i].summary(),
+            AtlasEntry::Custom { .. } => TR.t("entry.custom_summary"),
+            AtlasEntry::Spot(_) => TR.t("entry.spot_summary"),
         }
     }
 }
@@ -365,8 +399,9 @@ impl AtlasState {
         if let Some(spot) = saved_spot(g).filter(|_| self.spot_enabled) {
             if let Ok(blip) = g.add_blip(BlipType::OBJECTIVE, spot.pos) {
                 let _ = g.set_blip_style(blip, BlipType::GREEN, true);
-                let _ = g.set_blip_name(blip, SPOT_NAME);
-                self.landmark_blips.push((SPOT_NAME.to_string(), blip));
+                let name = spot_name();
+                let _ = g.set_blip_name(blip, &name);
+                self.landmark_blips.push((name, blip));
                 placed_landmarks += 1;
             }
         }
@@ -455,10 +490,10 @@ fn all_entries(g: &Game<'_>, with_spot: bool) -> Vec<AtlasEntry> {
 fn find_entry(g: &Game<'_>, with_spot: bool, query: &str) -> Option<AtlasEntry> {
     all_entries(g, with_spot)
         .into_iter()
-        .find(|e| matches_query(e.name(), query) || matches_query(e.region_label(), query))
+        .find(|e| matches_query(&e.name(), query) || matches_query(&e.region_label(), query))
 }
 
-/// Saves `pos` as a custom pin (`name`, or the next free "Pin N").
+/// Saves `pos` as a custom pin (`name`, or the next free "Pin N" in the player's language).
 fn save_pin(g: &Game<'_>, name: Option<&str>, pos: Vec3) -> Result<String> {
     let existing = custom_pins(g);
     if existing.len() >= MAX_CUSTOM_PINS {
@@ -467,9 +502,9 @@ fn save_pin(g: &Game<'_>, name: Option<&str>, pos: Vec3) -> Result<String> {
     let name = match name.map(str::trim).filter(|s| !s.is_empty()) {
         Some(n) => n.to_string(),
         None => (1..)
-            .map(|i| format!("Pin {i}"))
+            .map(|i| TR.f("pin.default_name", &[("number", &format!("{i}"))]))
             .find(|n| !existing.iter().any(|(e, _)| e == n))
-            .unwrap_or_else(|| "Pin".to_string()),
+            .unwrap_or_else(|| TR.f("pin.default_name", &[("number", "")]).trim().to_string()),
     };
     g.store().set_vec3(&format!("{PIN_PREFIX}{name}"), pos)?;
     Ok(name)
@@ -478,7 +513,11 @@ fn save_pin(g: &Game<'_>, name: Option<&str>, pos: Vec3) -> Result<String> {
 /// Asks for a pin name, then pins `pos` (the player's position when `pos` is `None`).
 fn ask_pin(g: &Game<'_>, st: &Rc<RefCell<AtlasState>>, title: &str, pos: Option<Vec3>) -> Result<()> {
     let st = st.clone();
-    let suggested = format!("Pin {}", custom_pins(g).len() + 1);
+    let count = custom_pins(g).len();
+    if count >= MAX_CUSTOM_PINS {
+        return g.notify(&TR.f("pin.limit", &[("max", &format!("{MAX_CUSTOM_PINS}"))]));
+    }
+    let suggested = TR.f("pin.default_name", &[("number", &format!("{}", count + 1))]);
     g.ask_text(title, &suggested, move |g, answer| {
         let Some(raw) = answer.map(|a| a.trim().to_string()).filter(|a| !a.is_empty()) else {
             return Ok(());
@@ -489,18 +528,17 @@ fn ask_pin(g: &Game<'_>, st: &Rc<RefCell<AtlasState>>, title: &str, pos: Option<
         };
         let name = save_pin(g, Some(&raw), pos)?;
         st.borrow_mut().refresh_blips(g);
-        g.notify(&format!("Pinned '{name}' to Leonida Atlas"))
+        g.notify(&TR.f("pin.pinned", &[("name", &name)]))
     })
 }
 
 fn set_gps_to(g: &Game<'_>, name: &str, pos: Vec3) -> Result<()> {
     g.set_waypoint(pos)?;
-    let dist = g
-        .player()
-        .and_then(|p| p.position())
-        .map(|here| format!(" ({})", format_distance(here.distance(pos))))
-        .unwrap_or_default();
-    let _ = g.help_text(&format!("GPS waypoint set: {name}{dist}"), 4500);
+    let text = match g.player().and_then(|p| p.position()) {
+        Ok(here) => TR.f("msg.gps_set_distance", &[("name", name), ("distance", &format_distance(here.distance(pos)))]),
+        Err(_) => TR.f("msg.gps_set", &[("name", name)]),
+    };
+    let _ = g.help_text(&text, 4500);
     Ok(())
 }
 
@@ -508,11 +546,11 @@ fn fast_travel_safe(g: &Game<'_>, name: &str, pos: Vec3) -> Result<()> {
     g.set_waypoint(pos)?;
     match g.player()?.teleport_to_waypoint() {
         Ok(()) => {
-            let _ = g.subtitle(&format!("Traveling to {name}..."), 3500);
+            let _ = g.subtitle(&TR.f("msg.traveling", &[("name", name)]), 3500);
             Ok(())
         }
         Err(Error::Refused(_)) => {
-            let _ = g.help_text(&format!("GPS set to {name}. Exit your vehicle for safe-drop fast travel, or use Direct Teleport."), 5500);
+            let _ = g.help_text(&TR.f("msg.exit_vehicle", &[("name", name)]), 5500);
             Ok(())
         }
         Err(e) => Err(e),
@@ -600,15 +638,18 @@ fn register(m: &mut Mod) {
             if s.revealed {
                 let n = s.clear_blips(g);
                 viper::log!("unlock-map: hid {n} blips");
-                let _ = g.notify(&format!("Leonida Atlas hidden ({n} blips removed)"));
+                let _ = g.notify(&TR.n("msg.hidden", n as u64, &[]));
             } else {
                 let (lm, rings) = s.apply_blips(g)?;
                 viper::log!("unlock-map: revealed {lm} landmarks and {rings} region outlines");
-                let _ = g.big_message(
-                    "Leonida Map Unlocked",
-                    &format!("{lm} landmarks visible across {} regions", s.enabled_region_count()),
-                    3.5,
+                let body = TR.f(
+                    "msg.revealed_body",
+                    &[
+                        ("landmarks", &TR.n("msg.revealed_body_landmarks", lm as u64, &[])),
+                        ("regions", &TR.n("msg.revealed_body_regions", s.enabled_region_count() as u64, &[])),
+                    ],
                 );
+                let _ = g.big_message(&TR.t("msg.revealed_title"), &body, 3.5);
             }
             Ok(())
         });
@@ -626,7 +667,7 @@ fn register(m: &mut Mod) {
             st.borrow_mut().refresh_blips(g);
             let (region, _) = nearest_region(spot.pos);
             viper::log!("unlock-map: spot saved at ({:.1}, {:.1}, {:.1})", spot.pos.x, spot.pos.y, spot.pos.z);
-            let _ = g.notify(&format!("Spot saved near {}", region.name()));
+            let _ = g.notify(&TR.f("msg.spot_saved", &[("region", region.name())]));
             Ok(())
         });
     }
@@ -654,7 +695,7 @@ fn register(m: &mut Mod) {
             if s.map_enabled && s.auto_reveal {
                 let (lm, rings) = s.apply_blips(g)?;
                 viper::log!("unlock-map: auto-revealed {lm} landmarks and {rings} region outlines");
-                let _ = g.notify(&format!("Leonida Atlas: {lm} landmarks revealed ({} menu)", s.keys.menu));
+                let _ = g.notify(&TR.n("msg.auto_revealed", lm as u64, &[("menu_key", &s.keys.menu)]));
             } else {
                 let k = &s.keys;
                 viper::log!(
@@ -686,7 +727,8 @@ fn register(m: &mut Mod) {
                 let s = st.borrow();
                 if s.map_enabled && s.region_banners {
                     if let Some(region) = Region::from_slug(zone) {
-                        let _ = g.subtitle(&format!("{} — {}", region.name(), region.tagline()), 4000);
+                        let banner = TR.f("msg.region_banner", &[("region", region.name()), ("tagline", &region.tagline())]);
+                        let _ = g.subtitle(&banner, 4000);
                     }
                 }
             }
@@ -718,7 +760,7 @@ fn register(m: &mut Mod) {
         m.command("map_goto", "<place>: set GPS waypoint to a Leonida landmark, pin or the saved spot", move |g, a| {
             let q = a.str(0).ok_or(Error::InvalidArgument("usage: map_goto <name>"))?;
             let entry = find_entry(g, st.borrow().spot_enabled, q).ok_or(Error::NotFound)?;
-            set_gps_to(g, entry.name(), entry.pos())?;
+            set_gps_to(g, &entry.name(), entry.pos())?;
             Ok(Args::new().with(format!("waypoint set to {}", entry.name())))
         });
     }
@@ -727,7 +769,7 @@ fn register(m: &mut Mod) {
         m.command("map_tp", "<place>: fast travel to a Leonida landmark, pin or the saved spot", move |g, a| {
             let q = a.str(0).ok_or(Error::InvalidArgument("usage: map_tp <name>"))?;
             let entry = find_entry(g, st.borrow().spot_enabled, q).ok_or(Error::NotFound)?;
-            fast_travel_safe(g, entry.name(), entry.pos())?;
+            fast_travel_safe(g, &entry.name(), entry.pos())?;
             Ok(Args::new().with(format!("traveling to {}", entry.name())))
         });
     }
@@ -853,47 +895,46 @@ impl AtlasMenu {
         };
         let here = g.player().and_then(|p| p.position()).ok();
         let spot_detail = match (spot_on, saved_spot(g)) {
-            (false, _) => "OFF".to_string(),
-            (true, None) => "nothing saved".to_string(),
-            (true, Some(spot)) => here.map_or_else(|| "saved".to_string(), |h| format_distance(h.distance(spot.pos))),
+            (false, _) => on_off(false),
+            (true, None) => TR.t("status.nothing_saved"),
+            (true, Some(spot)) => here.map_or_else(|| TR.t("status.saved"), |h| format_distance(h.distance(spot.pos))),
         };
         let map_detail = match (map_on, revealed) {
-            (false, _) => "OFF".to_string(),
-            (true, true) => format!("{active} on map"),
-            (true, false) => "hidden".to_string(),
+            (false, _) => on_off(false),
+            (true, true) => TR.n("status.on_map", active as u64, &[]),
+            (true, false) => TR.t("status.hidden"),
         };
         let mut rows: Rows = vec![
             (
                 RowId::OpenMap,
-                Row::submenu("Map & Landmarks")
+                Row::submenu(TR.t("menu.map"))
                     .detail(map_detail)
-                    .description(format!("Landmark blips, region outlines, region banners, custom pins and GPS ({} reveals).", keys.reveal)),
+                    .description(TR.f("menu.map_desc", &[("reveal_key", &keys.reveal)])),
             ),
             (
                 RowId::OpenSpot,
-                Row::submenu(SPOT_NAME)
+                Row::submenu(spot_name())
                     .detail(spot_detail)
-                    .description(format!("Save where you stand and come back to it ({} saves, {} returns).", keys.save, keys.go)),
+                    .description(TR.f("menu.spot_desc", &[("save_key", &keys.save), ("go_key", &keys.go)])),
             ),
         ];
         if map_on {
             rows.push((
                 RowId::Browse,
-                Row::submenu("Browse All Places")
+                Row::submenu(TR.t("menu.browse"))
                     .detail(format!("{}", all_entries(g, spot_on).len()))
-                    .description("Search every landmark, custom pin and your Saved Spot; set GPS or fast travel."),
+                    .description(TR.t("menu.browse_desc")),
             ));
         }
         let rows = self.take_rows(PAGE_MAIN, rows);
-        Page::new(PAGE_MAIN, "Leonida Atlas", rows)
+        Page::new(PAGE_MAIN, TR.t("menu.title"), rows)
     }
 
     fn map_rows(&self) -> Rows {
         let s = self.state.borrow();
         let mut rows: Rows = vec![(
             RowId::MapEnabled,
-            Row::toggle("Map Features", s.map_enabled)
-                .description("Turn the whole map part on or off: blips, outlines, banners, browsing and pins."),
+            Row::toggle(TR.t("map.features"), s.map_enabled).description(TR.t("map.features_desc")),
         )];
         if !s.map_enabled {
             return rows;
@@ -902,42 +943,39 @@ impl AtlasMenu {
         rows.extend([
             (
                 RowId::Reveal,
-                Row::toggle("Reveal All Landmarks", s.revealed)
-                    .detail(if s.revealed { format!("{active_count} active") } else { "OFF".to_string() })
-                    .description(format!("Place color-coded blips for all enabled Leonida regions & custom pins ({}).", s.keys.reveal)),
+                Row::toggle(TR.t("map.reveal"), s.revealed)
+                    .detail(if s.revealed { TR.n("status.active", active_count as u64, &[]) } else { on_off(false) })
+                    .description(TR.f("map.reveal_desc", &[("reveal_key", &s.keys.reveal)])),
             ),
             (
                 RowId::Rings,
-                Row::toggle("Show Region Outlines", s.show_region_rings)
-                    .detail(if s.show_region_rings { "6 regions" } else { "OFF" })
-                    .description("Draw circular boundary outlines around Leonida's 6 major regions on the map."),
+                Row::toggle(TR.t("map.rings"), s.show_region_rings)
+                    .detail(if s.show_region_rings { TR.t("map.rings_detail") } else { on_off(false) })
+                    .description(TR.t("map.rings_desc")),
             ),
             (
                 RowId::Banners,
-                Row::toggle("Region Entry Banners", s.region_banners)
-                    .description("Show a region banner when you travel into a new part of Leonida."),
+                Row::toggle(TR.t("map.banners"), s.region_banners).description(TR.t("map.banners_desc")),
             ),
             (
                 RowId::AutoReveal,
-                Row::toggle("Auto-Reveal on Start", s.auto_reveal)
-                    .description("Automatically reveal Leonida blips whenever you load into the world."),
+                Row::toggle(TR.t("map.auto_reveal"), s.auto_reveal).description(TR.t("map.auto_reveal_desc")),
             ),
             (
                 RowId::Browse,
-                Row::submenu("Browse All Places")
-                    .description("Search every Leonida landmark, custom pin and your Saved Spot; set GPS or fast travel."),
+                Row::submenu(TR.t("menu.browse")).description(TR.t("map.browse_desc")),
             ),
             (
                 RowId::Regions,
-                Row::submenu("Regions of Leonida")
-                    .detail(format!("{}/6 on", s.enabled_region_count()))
-                    .description("Toggle individual regions on the map or browse landmarks by region."),
+                Row::submenu(TR.t("map.regions"))
+                    .detail(TR.f("map.regions_detail", &[("enabled", &format!("{}", s.enabled_region_count()))]))
+                    .description(TR.t("map.regions_desc")),
             ),
             (
                 RowId::PinHere,
-                Row::action("Pin Current Location").description("Save where you stand as a custom Leonida Atlas landmark & blip."),
+                Row::action(TR.t("map.pin_here")).description(TR.t("map.pin_here_desc")),
             ),
-            (RowId::ClearGps, Row::action("Clear Map Waypoint").description("Remove your active GPS route and waypoint.")),
+            (RowId::ClearGps, Row::action(TR.t("map.clear_gps")).description(TR.t("map.clear_gps_desc"))),
         ]);
         rows
     }
@@ -949,10 +987,7 @@ impl AtlasMenu {
         };
         let mut rows: Rows = vec![(
             RowId::SpotEnabled,
-            Row::toggle("Saved Spot Keys", on).description(format!(
-                "{} saves where you stand, {} takes you back. Turn off to make both keys do nothing.",
-                keys.save, keys.go
-            )),
+            Row::toggle(TR.t("spot.keys"), on).description(TR.f("spot.keys_desc", &[("save_key", &keys.save), ("go_key", &keys.go)])),
         )];
         if !on {
             return rows;
@@ -961,28 +996,28 @@ impl AtlasMenu {
         let here = g.player().and_then(|p| p.position()).ok();
         let dist = match (spot, here) {
             (Some(s), Some(h)) => format_distance(h.distance(s.pos)),
-            (Some(_), None) => "saved".to_string(),
-            (None, _) => "nothing saved".to_string(),
+            (Some(_), None) => TR.t("status.saved"),
+            (None, _) => TR.t("status.nothing_saved"),
         };
         rows.extend([
             (
                 RowId::SpotSave,
-                Row::action("Save Spot Here").description(format!("Remember where you stand and which way you face (same as {}).", keys.save)),
+                Row::action(TR.t("spot.save")).description(TR.f("spot.save_desc", &[("save_key", &keys.save)])),
             ),
             (
                 RowId::SpotReturn,
-                Row::action("Return to Saved Spot")
+                Row::action(TR.t("spot.return"))
                     .detail(dist)
-                    .description(format!("Go straight back there, facing the same way (same as {}).", keys.go)),
+                    .description(TR.f("spot.return_desc", &[("go_key", &keys.go)])),
             ),
-            (RowId::SpotGps, Row::action("Set GPS to Saved Spot").description("Draw a GPS route to your Saved Spot instead.")),
+            (RowId::SpotGps, Row::action(TR.t("spot.gps")).description(TR.t("spot.gps_desc"))),
             (
                 RowId::SpotToPin,
-                Row::action("Save Spot as Pin")
+                Row::action(TR.t("spot.to_pin"))
                     .detail(format!("{}/{MAX_CUSTOM_PINS}", custom_pins(g).len()))
-                    .description("Keep the Saved Spot as a named custom pin in the Atlas, so you can save a new spot."),
+                    .description(TR.t("spot.to_pin_desc")),
             ),
-            (RowId::SpotForget, Row::action("Forget Saved Spot").description("Clear the Saved Spot and its map blip.")),
+            (RowId::SpotForget, Row::action(TR.t("spot.forget")).description(TR.t("spot.forget_desc"))),
         ]);
         rows
     }
@@ -991,15 +1026,15 @@ impl AtlasMenu {
         let here = g.player().and_then(|p| p.position()).ok();
         let entries: Vec<AtlasEntry> = all_entries(g, self.state.borrow().spot_enabled)
             .into_iter()
-            .filter(|e| matches_query(e.name(), filter) || matches_query(e.region_label(), filter))
+            .filter(|e| matches_query(&e.name(), filter) || matches_query(&e.region_label(), filter))
             .collect();
         let rows = entries
             .iter()
             .map(|e| {
-                let detail = here.map_or_else(|| e.region_label().to_string(), |h| format_distance(h.distance(e.pos())));
+                let detail = here.map_or_else(|| e.region_label(), |h| format_distance(h.distance(e.pos())));
                 Row::submenu(e.name())
                     .detail(detail)
-                    .description(format!("{} — {}", e.region_label(), e.summary()))
+                    .description(TR.f("browse.entry_desc", &[("region", &e.region_label()), ("summary", &e.summary())]))
             })
             .collect();
         self.search_results = entries;
@@ -1012,22 +1047,21 @@ impl AtlasMenu {
             .iter()
             .map(|r| {
                 let count = LANDMARKS.iter().filter(|l| l.region == *r).count();
-                let status = if s.enabled_regions[r.index()] { "ON" } else { "OFF" };
+                let status = on_off(s.enabled_regions[r.index()]);
                 Row::submenu(r.name()).detail(format!("{status} · {count}")).description(r.tagline())
             })
             .collect();
-        Page::new(PAGE_REGIONS, "Regions of Leonida", rows)
+        Page::new(PAGE_REGIONS, TR.t("map.regions"), rows)
     }
 
     fn region_detail_page(&self, g: &Game<'_>, region: Region) -> Page {
         let s = self.state.borrow();
         let here = g.player().and_then(|p| p.position()).ok();
         let enabled = s.enabled_regions[region.index()];
-        let mut rows = vec![Row::toggle("Show Region on Map", enabled)
-            .description("Include this region's landmarks and outline when the Atlas is revealed.")];
+        let mut rows = vec![Row::toggle(TR.t("region.show"), enabled).description(TR.t("region.show_desc"))];
         for lm in LANDMARKS.iter().filter(|l| l.region == region) {
             let dist = here.map_or_else(String::new, |h| format_distance(h.distance(lm.pos)));
-            rows.push(Row::submenu(lm.name).detail(dist).description(lm.summary));
+            rows.push(Row::submenu(lm.name).detail(dist).description(lm.summary()));
         }
         Page::new(PAGE_REGION_DETAIL, region.name(), rows)
     }
@@ -1039,36 +1073,39 @@ impl AtlasMenu {
             .and_then(|p| p.position())
             .map(|h| format_distance(h.distance(pos)))
             .unwrap_or_default();
-        let flashing = self.state.borrow().focused_name.as_deref() == Some(entry.name());
+        let flashing = self.state.borrow().focused_name.as_deref() == Some(entry.name().as_str());
         let mut rows: Rows = vec![
             (
                 RowId::Gps,
-                Row::action("Set GPS Waypoint").detail(dist).description("Mark this place on your map and draw a GPS route."),
+                Row::action(TR.t("place.gps")).detail(dist).description(TR.t("place.gps_desc")),
             ),
             (
                 RowId::TravelSafe,
-                Row::action("Fast Travel (Safe Drop)").description("Teleport on foot above the place and land safely once ground loads."),
+                Row::action(TR.t("place.travel_safe")).description(TR.t("place.travel_safe_desc")),
             ),
             (
                 RowId::TravelDirect,
-                Row::action("Fast Travel (Direct)").description(format!("Teleport directly to ({:.0}, {:.0}, {:.0}).", pos.x, pos.y, pos.z)),
+                Row::action(TR.t("place.travel_direct")).description(TR.f(
+                    "place.travel_direct_desc",
+                    &[("x", &format!("{:.0}", pos.x)), ("y", &format!("{:.0}", pos.y)), ("z", &format!("{:.0}", pos.z))],
+                )),
             ),
             (
                 RowId::Flash,
-                Row::toggle("Highlight Blip (Flash)", flashing).description("Flash this place's blip on the pause map so it stands out."),
+                Row::toggle(TR.t("place.flash"), flashing).description(TR.t("place.flash_desc")),
             ),
         ];
         match entry {
             AtlasEntry::Custom { .. } => {
-                rows.push((RowId::DeletePin, Row::action("Delete Custom Pin").description("Remove this saved custom pin from your Atlas.")));
+                rows.push((RowId::DeletePin, Row::action(TR.t("place.delete_pin")).description(TR.t("place.delete_pin_desc"))));
             }
             AtlasEntry::Spot(_) => {
-                rows.push((RowId::SpotToPin, Row::action("Save Spot as Pin").description("Keep this spot as a named custom pin.")));
-                rows.push((RowId::SpotForget, Row::action("Forget Saved Spot").description("Clear the Saved Spot and its map blip.")));
+                rows.push((RowId::SpotToPin, Row::action(TR.t("spot.to_pin")).description(TR.t("spot.to_pin_desc_short"))));
+                rows.push((RowId::SpotForget, Row::action(TR.t("spot.forget")).description(TR.t("spot.forget_desc"))));
             }
             AtlasEntry::Builtin(_) => {}
         }
-        let title = fit_title(entry.name());
+        let title = fit_title(&entry.name());
         self.active_entry = Some(entry);
         let rows = self.take_rows(PAGE_LANDMARK_DETAIL, rows);
         menu.push(Page::new(PAGE_LANDMARK_DETAIL, title, rows));
@@ -1085,7 +1122,7 @@ impl AtlasMenu {
                     }
                     s.persist_settings(g);
                 }
-                let _ = g.notify(if on { "Leonida Atlas map features on" } else { "Leonida Atlas map features off" });
+                let _ = g.notify(&TR.t(if on { "msg.map_on" } else { "msg.map_off" }));
                 self.refresh(g, menu, page);
             }
             RowId::SpotEnabled => {
@@ -1095,17 +1132,24 @@ impl AtlasMenu {
                     s.refresh_blips(g);
                     s.persist_settings(g);
                 }
-                let _ = g.notify(if on { "Saved Spot keys on" } else { "Saved Spot keys off" });
+                let _ = g.notify(&TR.t(if on { "msg.spot_keys_on" } else { "msg.spot_keys_off" }));
                 self.refresh(g, menu, page);
             }
             RowId::Reveal => {
                 let mut s = self.state.borrow_mut();
                 if on {
                     let (lm, rings) = s.apply_blips(g)?;
-                    let _ = g.notify(&format!("Leonida Atlas revealed ({lm} landmarks, {rings} outlines)"));
+                    let text = TR.f(
+                        "msg.revealed",
+                        &[
+                            ("landmarks", &TR.n("msg.revealed_landmarks", lm as u64, &[])),
+                            ("outlines", &TR.n("msg.revealed_outlines", rings as u64, &[])),
+                        ],
+                    );
+                    let _ = g.notify(&text);
                 } else {
                     let n = s.clear_blips(g);
-                    let _ = g.notify(&format!("Leonida Atlas hidden ({n} blips removed)"));
+                    let _ = g.notify(&TR.n("msg.hidden", n as u64, &[]));
                 }
             }
             RowId::Rings => {
@@ -1126,8 +1170,8 @@ impl AtlasMenu {
             }
             RowId::Flash => {
                 if let Some(entry) = self.active_entry.as_ref() {
-                    let on = self.state.borrow_mut().toggle_focus(g, entry.name())?;
-                    let _ = g.notify(if on { "Blip flashing on map" } else { "Blip highlight off" });
+                    let on = self.state.borrow_mut().toggle_focus(g, &entry.name())?;
+                    let _ = g.notify(&TR.t(if on { "msg.flash_on" } else { "msg.flash_off" }));
                 }
             }
             _ => {}
@@ -1140,30 +1184,30 @@ impl AtlasMenu {
             RowId::OpenMap => {
                 let rows = self.map_rows();
                 let rows = self.take_rows(PAGE_MAP, rows);
-                menu.push(Page::new(PAGE_MAP, "Map & Landmarks", rows));
+                menu.push(Page::new(PAGE_MAP, TR.t("menu.map"), rows));
             }
             RowId::OpenSpot => {
                 let rows = self.spot_rows(g);
                 let rows = self.take_rows(PAGE_SPOT, rows);
-                menu.push(Page::new(PAGE_SPOT, SPOT_NAME, rows));
+                menu.push(Page::new(PAGE_SPOT, spot_name(), rows));
             }
             RowId::Browse => {
                 let rows = self.browse_rows(g, "");
-                menu.push(Page::new(PAGE_ALL_LANDMARKS, "All Leonida Places", rows).with_search());
+                menu.push(Page::new(PAGE_ALL_LANDMARKS, TR.t("browse.title"), rows).with_search());
             }
             RowId::Regions => menu.push(self.regions_page()),
             RowId::PinHere => {
                 menu.close();
-                return ask_pin(g, &self.state, "Name this Leonida pin", None);
+                return ask_pin(g, &self.state, &TR.t("pin.ask_title"), None);
             }
             RowId::ClearGps => {
                 g.clear_waypoint()?;
-                let _ = g.notify("Map waypoint cleared");
+                let _ = g.notify(&TR.t("msg.gps_cleared"));
             }
             RowId::SpotSave => {
                 let spot = save_spot_here(g)?;
                 self.state.borrow_mut().refresh_blips(g);
-                let _ = g.notify(&format!("Spot saved near {}", nearest_region(spot.pos).0.name()));
+                let _ = g.notify(&TR.f("msg.spot_saved", &[("region", nearest_region(spot.pos).0.name())]));
                 self.refresh(g, menu, page);
             }
             RowId::SpotReturn => match saved_spot(g) {
@@ -1175,7 +1219,7 @@ impl AtlasMenu {
             },
             RowId::SpotGps => match saved_spot(g) {
                 Some(spot) => {
-                    set_gps_to(g, SPOT_NAME, spot.pos)?;
+                    set_gps_to(g, &spot_name(), spot.pos)?;
                     menu.close();
                 }
                 None => no_spot_hint(g, &self.state.borrow().keys.save),
@@ -1183,14 +1227,14 @@ impl AtlasMenu {
             RowId::SpotToPin => match saved_spot(g) {
                 Some(spot) => {
                     menu.close();
-                    return ask_pin(g, &self.state, "Name this pin", Some(spot.pos));
+                    return ask_pin(g, &self.state, &TR.t("pin.ask_title_spot"), Some(spot.pos));
                 }
                 None => no_spot_hint(g, &self.state.borrow().keys.save),
             },
             RowId::SpotForget => {
                 if forget_spot(g) {
                     self.state.borrow_mut().refresh_blips(g);
-                    let _ = g.notify("Saved Spot cleared");
+                    let _ = g.notify(&TR.t("msg.spot_cleared"));
                 }
                 if page == PAGE_LANDMARK_DETAIL {
                     menu.close();
@@ -1201,20 +1245,20 @@ impl AtlasMenu {
             RowId::Gps | RowId::TravelSafe | RowId::TravelDirect | RowId::DeletePin => {
                 let Some(entry) = self.active_entry.clone() else { return Ok(()) };
                 match id {
-                    RowId::Gps => set_gps_to(g, entry.name(), entry.pos())?,
-                    RowId::TravelSafe => fast_travel_safe(g, entry.name(), entry.pos())?,
+                    RowId::Gps => set_gps_to(g, &entry.name(), entry.pos())?,
+                    RowId::TravelSafe => fast_travel_safe(g, &entry.name(), entry.pos())?,
                     RowId::TravelDirect => match entry {
                         AtlasEntry::Spot(spot) => return_to_spot(g, spot)?,
                         _ => {
                             g.player()?.teleport(entry.pos())?;
-                            let _ = g.subtitle(&format!("Arrived at {}", entry.name()), 3000);
+                            let _ = g.subtitle(&TR.f("msg.arrived", &[("name", &entry.name())]), 3000);
                         }
                     },
                     _ => {
                         if let AtlasEntry::Custom { name, .. } = &entry {
                             g.store().remove(&format!("{PIN_PREFIX}{name}"));
                             self.state.borrow_mut().refresh_blips(g);
-                            let _ = g.notify(&format!("Removed pin '{name}'"));
+                            let _ = g.notify(&TR.f("pin.removed", &[("name", name)]));
                         }
                     }
                 }
@@ -1353,9 +1397,9 @@ mod tests {
     fn the_saved_spot_is_an_atlas_entry() {
         let spot = Spot { pos: Vec3::new(1.0, 2.0, 3.0), heading: 90.0 };
         let e = AtlasEntry::Spot(spot);
-        assert_eq!(e.name(), SPOT_NAME);
+        assert_eq!(e.name(), spot_name());
         assert_eq!(e.pos(), spot.pos);
-        assert!(matches_query(e.region_label(), "saved"));
+        assert!(matches_query(&e.region_label(), "saved"));
     }
 
     #[test]
