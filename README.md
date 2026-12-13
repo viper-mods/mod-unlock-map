@@ -64,3 +64,7 @@ Don't edit `.github/` or `CODEOWNERS`: they come from the VIper template.
 ## License
 
 GPL-3.0-or-later. See `LICENSE`.
+
+## Credits
+
+- **Luna** (`@dumbkit`, [Discord](https://discord.com/users/1201189203950710835)) — original Whole Map Unlock request
